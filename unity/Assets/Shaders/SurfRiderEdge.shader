@@ -7,8 +7,8 @@ Shader "Surf/RiderEdge"
 {
     Properties
     {
-        _Dark ("Edge darkness (1 = none)", Range(0, 1)) = 0.55
-        _Pow ("Edge width (higher = thinner)", Range(0.5, 8)) = 2.6
+        _Dark ("Edge darkness (1 = none)", Range(0, 1)) = 0.45
+        _Pow ("Edge width (higher = thinner)", Range(0.5, 8)) = 2.0
     }
     SubShader
     {

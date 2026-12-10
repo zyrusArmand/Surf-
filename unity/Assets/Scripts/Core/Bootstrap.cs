@@ -61,6 +61,15 @@ public class Bootstrap : MonoBehaviour
         Application.targetFrameRate = 60;
         Physics.gravity = new Vector3(0f, -32.2f, 0f);      // the world is in feet
         QualitySettings.vSyncCount = 0;
+        // full quality off a phone, whatever quality level this platform's settings picked: every
+        // texture at its full size (no mip skipped) and anisotropic filtering everywhere, so nothing
+        // is drawn soft because a lower level was left selected (the editor uses the active build
+        // platform's level, which after a web build is the web's)
+        if (!Application.isMobilePlatform)
+        {
+            QualitySettings.globalTextureMipmapLimit = 0;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+        }
         var load = Loading.Show(); load.Set(0.12f);
         FpsMeter.Install();             // a Development Build shows how it is running, for the phone test
         yield return null;
@@ -812,5 +821,32 @@ public class Bootstrap : MonoBehaviour
         fx.Step(dt, pm.startColor.color);
         if (beach.Showing) { beach.PlaceCamera(cam, dt); intro.Place(cam); if (questBoard != null) questBoard.Step(cam, dt); }
         else chase.Step(dt);
+        KeyLight();
+    }
+
+    // ---- the rider's key light ----
+    // A narrow spot from just above and to the right of the lens (the side he faces), on him and
+    // his board alone while he rides, casting soft shadows: his arm shades his chest and his body
+    // has light and dark sides, so the limbs read as shapes and his own colours come through
+    // instead of one flat, faded cream. Off on the title, which is lit as a scene of its own.
+    Light key;
+    void KeyLight()
+    {
+        if (key == null)
+        {
+            var go = new GameObject("RiderKeyLight");
+            key = go.AddComponent<Light>();
+            key.type = LightType.Spot; key.range = 26f; key.spotAngle = 26f; key.innerSpotAngle = 14f;
+            key.intensity = 1.6f; key.color = new Color(1f, 0.95f, 0.88f);
+            key.shadows = Application.isMobilePlatform ? LightShadows.None : LightShadows.Soft;
+            key.shadowStrength = 0.65f; key.shadowNearPlane = 0.5f;
+        }
+        bool on = !beach.Showing && pug != null && (rider.running || rider.wipe);
+        if (key.enabled != on) key.enabled = on;
+        if (!on) return;
+        var at = pug.position + Vector3.up * 0.9f;
+        var ct = cam.transform;
+        key.transform.position = ct.position + ct.right * 3.2f + Vector3.up * 2.4f;
+        key.transform.LookAt(at, Vector3.up);
     }
 }

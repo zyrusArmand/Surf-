@@ -38,7 +38,7 @@ public static class Models
     /// how much of his own colour he keeps as glow: none left him too dark against the sun (the web
     /// lifts his shadow side with a rim light and a stronger fill, which this stands in for); all of
     /// it was the blurry haze. Enough to lift the shade, nowhere near enough to bloom.
-    public const float RiderFill = 0.3f;
+    public const float RiderFill = 0f;           // the rider key light (Bootstrap) lifts him instead: a glow only flattened and faded him
 
     public static void Matte(GameObject go)
     {
@@ -66,8 +66,8 @@ public static class Models
 
     /// Stand a rider square across his board, as the web does (web 21480-21513): where his face
     /// points is read off his own head and muzzle bones, and he is turned so it points across the
-    /// board toward the right of the frame, three degrees round toward the camera -- the web's 93
-    /// degree stance. The fixed turn he is set to on the board alone left him facing round into
+    /// board toward the right of the frame, exactly side-on (the web's 93 degree stance, less its
+    /// three degrees toward the lens, as asked). The fixed turn he is set to on the board alone left him facing round into
     /// the lens, three-quarters on. Call before the rig takes his rest pose.
     public static void FaceAcross(Transform who)
     {
@@ -83,10 +83,29 @@ public static class Models
         if (h == null || f == null) return;
         var d = f.position - h.position; d.y = 0f;
         if (d.sqrMagnitude < 1e-8f) return;
+        // the BODY's facing, not the head's (a head turned in the rest pose turns him with it): square
+        // to the line across his hips, or his shoulders, on whichever side his face is
+        Transform la = null, ra = null;
+        foreach (var pair in new[] { new[] { "leftupleg", "rightupleg" }, new[] { "leftarm", "rightarm" } })
+        {
+            la = null; ra = null;
+            foreach (var t in all) { var n = t.name.ToLowerInvariant(); if (n == pair[0]) la = t; else if (n == pair[1]) ra = t; }
+            if (la != null && ra != null) break;
+        }
+        if (la != null && ra != null)
+        {
+            var across = ra.position - la.position; across.y = 0f;
+            if (across.sqrMagnitude > 1e-6f)
+            {
+                var body = Vector3.Cross(across, Vector3.up).normalized;
+                if (Vector3.Dot(body, d) < 0f) body = -body;
+                d = body;
+            }
+        }
         // the web's facing, +x and a touch toward the lens, in this port's frame: the ride camera
         // looks down -z, so the right of the frame is -x here and the lens is toward +z
         var parent = who.parent;
-        var want = new Vector3(-0.9988f, 0f, 0.049f);
+        var want = new Vector3(-1f, 0f, 0f);                 // exactly side-on: as much of his front shows as his back
         if (parent != null) want = parent.TransformDirection(want);
         want.y = 0f;
         who.Rotate(0f, Vector3.SignedAngle(d, want, Vector3.up), 0f, Space.World);
