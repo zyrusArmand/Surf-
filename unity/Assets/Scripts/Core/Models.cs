@@ -32,8 +32,14 @@ public static class Models
     /// colour texture wired into the EMISSIVE slot at full strength as well, so the animal glows by
     /// itself -- flat, and bright enough past white that the bloom smears a haze round him, which
     /// reads as a blurry rider. The web switches that glow off and makes the fur matt (roughness at
-    /// least 0.88, no metal); so does this. The texture itself is left exactly as it is. Works on
-    /// the copies each renderer gets, so the model file's own materials are never touched.
+    /// least 0.88, no metal); this keeps a little of it (RiderFill) in place of the web's rim light.
+    /// The texture itself is left exactly as it is. Works on the copies each renderer gets, so the
+    /// model file's own materials are never touched.
+    /// how much of his own colour he keeps as glow: none left him too dark against the sun (the web
+    /// lifts his shadow side with a rim light and a stronger fill, which this stands in for); all of
+    /// it was the blurry haze. Enough to lift the shade, nowhere near enough to bloom.
+    public const float RiderFill = 0.3f;
+
     public static void Matte(GameObject go)
     {
         if (go == null) return;
@@ -44,10 +50,12 @@ public static class Models
             foreach (var m in mats)
             {
                 if (m == null) continue;
-                foreach (var k in new[] { "emissiveFactor", "_EmissionColor" }) if (m.HasProperty(k)) m.SetColor(k, Color.black);
-                foreach (var k in new[] { "emissiveTexture", "_EmissionMap" }) if (m.HasProperty(k)) m.SetTexture(k, null);
-                m.DisableKeyword("_EMISSION");
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+                // the glow kept only as a soft fill: its own texture at RiderFill, or nothing if it had none
+                bool glowTex = false;
+                foreach (var k in new[] { "emissiveTexture", "_EmissionMap" }) if (m.HasProperty(k) && m.GetTexture(k) != null) glowTex = true;
+                var fill = glowTex ? new Color(RiderFill, RiderFill, RiderFill, 1f) : Color.black;
+                foreach (var k in new[] { "emissiveFactor", "_EmissionColor" }) if (m.HasProperty(k)) m.SetColor(k, fill);
+                if (!glowTex) { m.DisableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack; }
                 if (m.HasProperty("roughnessFactor")) m.SetFloat("roughnessFactor", Mathf.Max(m.GetFloat("roughnessFactor"), 0.88f));
                 foreach (var k in new[] { "_Smoothness", "_Glossiness" }) if (m.HasProperty(k)) m.SetFloat(k, Mathf.Min(m.GetFloat(k), 0.12f));
                 foreach (var k in new[] { "metallicFactor", "_Metallic" }) if (m.HasProperty(k)) m.SetFloat(k, 0f);
