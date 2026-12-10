@@ -45,8 +45,8 @@ public class ChaseCamera : MonoBehaviour
     public bool matchWeb = true;
     // and then a little nearer and lower than the web, as asked: the eye's distance from him and its
     // height above him as shares of the web's (1 = exactly the web's framing)
-    [Range(0.6f, 1.2f)] public float closer = 0.88f;
-    [Range(0.5f, 1.2f)] public float lower = 0.8f;
+    [Range(0.5f, 1.2f)] public float closer = 0.72f;
+    [Range(0.5f, 1.2f)] public float lower = 0.75f;
     const float WebH = 2.12f, WebDz = 10.15f, WebDy = 3.61f, AimDrop = 3.85f;
     Transform fitRig, fitPug; bool fitted; float fitT;
 
