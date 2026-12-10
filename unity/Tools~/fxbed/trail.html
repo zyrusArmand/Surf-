@@ -5,7 +5,10 @@ const P=new URLSearchParams(location.search), carve=+(P.get('carve')||0), ver=P.
 const W=390,H=844;
 const r=new THREE.WebGLRenderer({antialias:true}); r.setSize(W,H); document.body.appendChild(r.domElement);
 const s=new THREE.Scene(); s.background=new THREE.Color(0xf3c99a);
-const cam=new THREE.PerspectiveCamera(66,W/H,0.1,500); cam.position.set(0,4.9,11); cam.lookAt(0,1.05,-14);
+// the Unity chase camera as it now is: matched to the web's framing of the rider, then at 0.72 of its
+// distance and 0.75 of its height (about 7.5 ft back and 4.2 up), the aim 3.85 below the eye, 62 degrees
+const cz=+(P.get('camz')||7.5), cy=+(P.get('camy')||4.2);
+const cam=new THREE.PerspectiveCamera(62,W/H,0.1,500); cam.position.set(0,cy,cz); cam.lookAt(0,cy-3.85,cz-25);
 const common=`
 uniform float uCarve, uRun, uWakeZ, uWakeA;
 varying vec3 vW;
@@ -63,6 +66,66 @@ const SRC={ old:`
         float wash=smoothstep(-0.08,0.04,side)*exp(-max(side,0.0)/ww);
         washF=max(washF,wash*(0.30+0.70*outside)); }
       float lineV=lineF*smoothstep(0.55*age,0.55*age+0.2,nC*0.6+nF*0.5)*exp(-back/45.0);
+      float washV=washF*smoothstep(0.28,0.52,nF*0.55+nB*0.45+(washF-0.5)*0.55)*exp(-back/26.0);
+      float speck=smoothstep(0.78,0.88,nB)*washF*exp(-back/14.0)*0.6;
+      float rf=clamp(max(lineV,washV)+speck,0.0,1.0)*startF*wk;
+      float halfL=0.58+back*0.06; float slick=(1.0-smoothstep(halfL-0.25,halfL,abs(vW.x-cxr)))*smoothstep(2.0,6.0,back)*exp(-back/30.0)*wk;
+      col=mix(col,col*vec3(0.82,0.88,0.90),slick*0.25);
+      col=mix(col,vec3(0.95,0.975,1.0),rf*0.92); } }
+`, soft: `  float foam=0.0;
+  { float dz=vW.z-uWakeZ; float ax=abs(vW.x-wakeCx(dz));
+    float along=smoothstep(-1.6,-0.2,dz)*exp(-max(dz,0.0)/8.0);
+    float churn=clamp(1.0-ax/(0.45+0.08*max(dz,0.0)),0.0,1.0)*0.6*smoothstep(-0.3,0.8,dz);
+    float wf=along*churn*uWakeA*1.6; foam=max(foam,wf*0.6); }
+  col=mix(col,vec3(0.94,0.97,1.0),foam*0.66);
+  { float dzr=vW.z-uWakeZ; float back=max(dzr,0.0); float cxr=wakeCx(dzr);
+    if(dzr>-2.0&&dzr<60.0&&abs(vW.x-cxr)<3.6+back*0.25){
+      float age=clamp(back/45.0,0.0,1.0); vec2 q=vec2(vW.x,vW.z-uRun);
+      float nC=fbm(vec2(q.x,q.y*0.25)*1.1);                 // broad, drawn out along the track
+      float nF=fbm(vec2(q.x*7.0,q.y*2.0)+3.1);              // fine streaks along it
+      float nB=fbm(q*16.0+1.7);                             // bubbles
+      float startF=smoothstep(-1.2,0.3,dzr), wk=clamp(uWakeA*2.6,0.0,1.0);
+      float lineF=0.0, washF=0.0;
+      for(int sd=0;sd<2;sd++){ float sgn=sd==0?-1.0:1.0; float outside=clamp(sgn*uCarve,0.0,1.0);
+        float rx=cxr+sgn*(0.58+back*0.06*(1.0+1.6*outside));
+        float ax=abs(vW.x-rx);
+        float cw=0.05+back*0.004;
+        lineF=max(lineF,1.0-smoothstep(cw*0.5,cw,ax+(nF-0.5)*0.05));
+        float side=sgn*(vW.x-rx);                               // feet out from the line, outward
+        float ww=(0.22+back*0.05)*(0.5+2.6*outside);
+        float wash=smoothstep(-0.08,0.04,side)*exp(-max(side,0.0)/ww);
+        washF=max(washF,wash*(0.30+0.70*outside)); }
+      float age2=clamp(back/20.0,0.0,1.0); float lineV=0.75*lineF*smoothstep(0.30+0.45*age2,0.50+0.45*age2,nC*0.6+nF*0.5)*exp(-back/16.0);
+      float washV=washF*smoothstep(0.28,0.52,nF*0.55+nB*0.45+(washF-0.5)*0.55)*exp(-back/26.0);
+      float speck=smoothstep(0.78,0.88,nB)*washF*exp(-back/14.0)*0.6;
+      float rf=clamp(max(lineV,washV)+speck,0.0,1.0)*startF*wk;
+      float halfL=0.58+back*0.06; float slick=(1.0-smoothstep(halfL-0.25,halfL,abs(vW.x-cxr)))*smoothstep(2.0,6.0,back)*exp(-back/30.0)*wk;
+      col=mix(col,col*vec3(0.82,0.88,0.90),slick*0.25);
+      col=mix(col,vec3(0.95,0.975,1.0),rf*0.92); } }
+`, soft2: `  float foam=0.0;
+  { float dz=vW.z-uWakeZ; float ax=abs(vW.x-wakeCx(dz));
+    float along=smoothstep(-1.6,-0.2,dz)*exp(-max(dz,0.0)/8.0);
+    float churn=clamp(1.0-ax/(0.45+0.08*max(dz,0.0)),0.0,1.0)*0.6*smoothstep(-0.3,0.8,dz);
+    float wf=along*churn*uWakeA*1.6; foam=max(foam,wf*0.6); }
+  col=mix(col,vec3(0.94,0.97,1.0),foam*0.66);
+  { float dzr=vW.z-uWakeZ; float back=max(dzr,0.0); float cxr=wakeCx(dzr);
+    if(dzr>-2.0&&dzr<60.0&&abs(vW.x-cxr)<3.6+back*0.25){
+      float age=clamp(back/45.0,0.0,1.0); vec2 q=vec2(vW.x,vW.z-uRun);
+      float nC=fbm(vec2(q.x,q.y*0.25)*1.1);                 // broad, drawn out along the track
+      float nF=fbm(vec2(q.x*7.0,q.y*2.0)+3.1);              // fine streaks along it
+      float nB=fbm(q*16.0+1.7);                             // bubbles
+      float startF=smoothstep(-1.2,0.3,dzr), wk=clamp(uWakeA*2.6,0.0,1.0);
+      float lineF=0.0, washF=0.0;
+      for(int sd=0;sd<2;sd++){ float sgn=sd==0?-1.0:1.0; float outside=clamp(sgn*uCarve,0.0,1.0);
+        float rx=cxr+sgn*(0.58+back*0.06*(1.0+1.6*outside));
+        float ax=abs(vW.x-rx);
+        float cw=0.045+back*0.003;
+        lineF=max(lineF,1.0-smoothstep(cw*0.5,cw,ax+(nF-0.5)*0.05));
+        float side=sgn*(vW.x-rx);                               // feet out from the line, outward
+        float ww=(0.22+back*0.05)*(0.5+2.6*outside);
+        float wash=smoothstep(-0.08,0.04,side)*exp(-max(side,0.0)/ww);
+        washF=max(washF,wash*(0.30+0.70*outside)); }
+      float brk=smoothstep(0.40+0.25*clamp(back/14.0,0.0,1.0),0.62+0.25*clamp(back/14.0,0.0,1.0),nF*0.6+nB*0.4); float lineV=0.6*lineF*brk*exp(-back/12.0);
       float washV=washF*smoothstep(0.28,0.52,nF*0.55+nB*0.45+(washF-0.5)*0.55)*exp(-back/26.0);
       float speck=smoothstep(0.78,0.88,nB)*washF*exp(-back/14.0)*0.6;
       float rf=clamp(max(lineV,washV)+speck,0.0,1.0)*startF*wk;

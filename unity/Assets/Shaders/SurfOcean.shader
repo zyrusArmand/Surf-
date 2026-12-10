@@ -601,7 +601,7 @@ Shader "Surf/Ocean"
                             float rx = cxr + sgn * (0.58 + back * 0.06 * (1.0 + 1.6 * outside));
                             float ax = abs(i.w.x - rx);
                             // the line: thin and crisp, right on the rail's track
-                            float cw = 0.09 + back * 0.008;
+                            float cw = 0.045 + back * 0.003;     // thin, and staying thin (it widened into two painted stripes)
                             lineF = max(lineF, 1.0 - smoothstep(cw * 0.5, cw, ax + (nF - 0.5) * 0.05));
                             // the wash off its outer side, fading outward, widest off the outside of a turn
                             float side = sgn * (i.w.x - rx);
@@ -609,7 +609,12 @@ Shader "Surf/Ocean"
                             float wash = smoothstep(-0.08, 0.04, side) * exp(-max(side, 0.0) / ww);
                             washF = max(washF, wash * (0.30 + 0.70 * outside));
                         }
-                        float lineV = lineF * smoothstep(0.55 * age, 0.55 * age + 0.2, nC * 0.6 + nF * 0.5) * exp(-back / 45.0);
+                        // the lines fray into pieces at once and are gone within a dozen feet: broken by the
+                        // fine streaks and the bubbles rather than the long drawn-out noise (which left them
+                        // whole for forty feet, two solid white ski tracks down the screen)
+                        float brkT = 0.40 + 0.25 * saturate(back / 14.0);
+                        float brk = smoothstep(brkT, brkT + 0.22, nF * 0.6 + nB * 0.4);
+                        float lineV = 0.6 * lineF * brk * exp(-back / 12.0);
                         float washV = washF * smoothstep(0.28, 0.52, nF * 0.55 + nB * 0.45 + (washF - 0.5) * 0.55) * exp(-back / 26.0);
                         float speck = smoothstep(0.78, 0.88, nB) * washF * exp(-back / 14.0) * 0.6;
                         float rf = saturate(max(lineV, washV) + speck) * startF * wk;
