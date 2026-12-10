@@ -29,7 +29,13 @@ public class ChaseCamera : MonoBehaviour
     public float glide;          // 1 under the paraglide (web glCam): the eye climbs with him one for one, sits 16 ft further back, and aims past him at the wing
     float camX, camY = 4.9f, camZ = 11f, lookX, camSpd;
     bool held; Vector3 heldPos, heldAim;
-    const float Fov = 62f, FovFast = 7.5f;
+    const float FovFast = 7.5f;
+    // the riding shot, as the web has it (eye 4.9 above the water and 11 behind, a 62 degree lens),
+    // open in the Inspector so it can be dialled in live: select Camera in the Hierarchy while playing
+    [Header("Riding shot (live-tunable)")]
+    [Range(5f, 18f)] public float back = 11.0f;    // feet behind the rider
+    [Range(1.5f, 9f)] public float up = 4.9f;      // feet above the water
+    [Range(40f, 80f)] public float fov = 62f;      // the lens at rest, degrees (it widens with speed)
 
     // ---- the dive's own three numbers (web _dvCam/_dvX/_dvY/_dvZ) ----
     const float DiveCamUp = 4.6f, DiveCamBack = 6.4f, DiveAimUp = -2.6f, DiveAimAhead = 6.0f;
@@ -68,7 +74,7 @@ public class ChaseCamera : MonoBehaviour
         // he does not slide about the frame and the sea does not swing or pitch under him
         camX = r.px;
         lookX = r.px;
-        float eyeUp = 4.9f - swCam * 2.15f + airH * (0.62f + 0.38f * glide);
+        float eyeUp = up - swCam * 2.15f + airH * (0.62f + 0.38f * glide);
         float aimUp = 1.05f + swCam * 1.5f + airH * (0.62f + 0.38f * glide) + glide * 7.5f;
         if (!isle)
         {
@@ -79,7 +85,7 @@ public class ChaseCamera : MonoBehaviour
             float wantY = r.waterY + eyeUp;
             camY += (wantY - camY) * Mathf.Min(1f, dt * (airH > 0.5f ? 4f : 2.5f));
             if (!under) camY = Mathf.Max(camY, r.waterY + 2.3f);     // a rising face cannot close over the lens; wrong for a dive (web 46870)
-            camZ += ((11.0f + swCam * 4.6f + r.eff * 0.05f + airH * 0.22f + r.pz * 0.42f + glide * 16f) - camZ) * Mathf.Min(1f, dt * 2.4f);
+            camZ += ((back + swCam * 4.6f + r.eff * 0.05f + airH * 0.22f + r.pz * 0.42f + glide * 16f) - camZ) * Mathf.Min(1f, dt * 2.4f);
         }
         if (diveShot)
         {
@@ -140,7 +146,7 @@ public class ChaseCamera : MonoBehaviour
         bool heldLens = under || isle;
         float s = Mathf.Clamp01((r.eff - 16.2f) / (52f - 16.2f));
         camSpd = Mathf.Lerp(camSpd, heldLens ? camSpd : s, Mathf.Min(1f, dt * 2f));
-        cam.fieldOfView = Fov + FovFast * camSpd * camSpd;
+        cam.fieldOfView = fov + FovFast * camSpd * camSpd;
         // no roll: the horizon stays level and only the rider leans into a carve
         // and the shot tips down the fall line, last, on the camera rather than the world (web 47172-47192):
         // lifted and nudged closer AFTER the aim, so the lift does not re-aim, then pitched. The water
