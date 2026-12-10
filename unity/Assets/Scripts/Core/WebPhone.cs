@@ -18,7 +18,7 @@ public class WebPhone : MonoBehaviour
             urp.supportsHDR = false;
             urp.renderScale = 0.85f;
         }
-        QualitySettings.shadows = ShadowQuality.Disable;
+        QualitySettings.shadows = UnityEngine.ShadowQuality.Disable;      // UnityEngine's: URP has a ShadowQuality of its own
         var go = new GameObject("WebPhone");
         var w = go.AddComponent<WebPhone>();
         if (hud != null && hud.UiRoot != null)
