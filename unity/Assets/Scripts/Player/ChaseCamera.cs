@@ -47,6 +47,12 @@ public class ChaseCamera : MonoBehaviour
     // height above him as shares of the web's (1 = exactly the web's framing)
     [Range(0.5f, 1.2f)] public float closer = 0.72f;
     [Range(0.5f, 1.2f)] public float lower = 0.75f;
+    // In a carve the board yaws and rolls, and with the eye this close its tail swings right across
+    // the lens and he turns round to face it. So the eye eases back and up with the carve, by these
+    // many feet at a full one, and comes back in as he straightens out.
+    [Range(0f, 5f)] public float carveBack = 2.6f;
+    [Range(0f, 2f)] public float carveUp = 0.7f;
+    float carveEase;
     const float WebH = 2.12f, WebDz = 10.15f, WebDy = 3.61f, AimDrop = 3.85f;
     Transform fitRig, fitPug; bool fitted; float fitT;
 
@@ -110,7 +116,8 @@ public class ChaseCamera : MonoBehaviour
         // he does not slide about the frame and the sea does not swing or pitch under him
         camX = r.px;
         lookX = r.px;
-        float eyeUp = up - swCam * 2.15f + airH * (0.62f + 0.38f * glide);
+        carveEase += (Mathf.Abs(r.carve) - carveEase) * Mathf.Min(1f, dt * 3f);
+        float eyeUp = up + carveEase * carveUp - swCam * 2.15f + airH * (0.62f + 0.38f * glide);
         float aimUp = (up - AimDrop) + swCam * 1.5f + airH * (0.62f + 0.38f * glide) + glide * 7.5f;
         if (!isle)
         {
@@ -121,7 +128,7 @@ public class ChaseCamera : MonoBehaviour
             float wantY = r.waterY + eyeUp;
             camY += (wantY - camY) * Mathf.Min(1f, dt * (airH > 0.5f ? 4f : 2.5f));
             if (!under) camY = Mathf.Max(camY, r.waterY + 2.3f);     // a rising face cannot close over the lens; wrong for a dive (web 46870)
-            camZ += ((back + swCam * 4.6f + r.eff * 0.05f + airH * 0.22f + r.pz * 0.42f + glide * 16f) - camZ) * Mathf.Min(1f, dt * 2.4f);
+            camZ += ((back + carveEase * carveBack + swCam * 4.6f + r.eff * 0.05f + airH * 0.22f + r.pz * 0.42f + glide * 16f) - camZ) * Mathf.Min(1f, dt * 2.4f);
         }
         if (diveShot)
         {
