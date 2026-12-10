@@ -36,6 +36,37 @@ public class ChaseCamera : MonoBehaviour
     [Range(5f, 18f)] public float back = 11.0f;    // feet behind the rider
     [Range(1.5f, 9f)] public float up = 4.9f;      // feet above the water
     [Range(40f, 80f)] public float fov = 62f;      // the lens at rest, degrees (it widens with speed)
+    // Match the web's framing of the rider, measured off the web game in a browser while riding: his
+    // body 2.12 ft tall, its middle 0.95 ft above the rig and 0.85 ft behind it, the rig 0.34 ft above
+    // the water, and the eye 10.15 ft behind and 3.61 ft above that middle. Unity's rider is sized and
+    // placed a little differently, so the same eye numbers framed him smaller and further off; this
+    // measures him once he is riding and puts the eye where his body sits in the frame as it does in
+    // the web's -- the same size, at the same place on the screen, the same 8.75 degrees down.
+    public bool matchWeb = true;
+    const float WebH = 2.12f, WebDz = 10.15f, WebDy = 3.61f, AimDrop = 3.85f;
+    Transform fitRig, fitPug; bool fitted; float fitT;
+
+    /// the rider has been (re)built: measure him again once he is riding
+    public void Refit(Transform pug, Transform rig) { fitPug = pug; fitRig = rig; fitted = false; fitT = 0f; }
+
+    void Fit()
+    {
+        fitted = true;
+        if (!matchWeb || fitPug == null || fitRig == null) return;
+        bool any = false; Bounds b = default;
+        foreach (var rr in fitPug.GetComponentsInChildren<Renderer>())
+        {
+            if (!rr.enabled || rr is ParticleSystemRenderer) continue;
+            if (!any) { b = rr.bounds; any = true; } else b.Encapsulate(rr.bounds);
+        }
+        if (!any || b.size.y < 0.3f) return;
+        float s = Mathf.Clamp(b.size.y / WebH, 0.6f, 1.6f);            // his size against the web's
+        float cz = b.center.z - fitRig.position.z;                      // his middle behind the rig (toward the camera is +z)
+        float cy = b.center.y - fitRig.position.y;                      // and above it
+        float rigUp = Mathf.Clamp(fitRig.position.y - rider.waterY, -0.5f, 1.5f);
+        back = Mathf.Clamp(cz + s * WebDz, 5f, 18f);
+        up = Mathf.Clamp(rigUp + cy + s * WebDy, 1.5f, 9f);
+    }
 
     // ---- the dive's own three numbers (web _dvCam/_dvX/_dvY/_dvZ) ----
     const float DiveCamUp = 4.6f, DiveCamBack = 6.4f, DiveAimUp = -2.6f, DiveAimAhead = 6.0f;
@@ -49,7 +80,7 @@ public class ChaseCamera : MonoBehaviour
 
     public void Snap()
     {
-        camX = rider.px; lookX = rider.px; camY = rider.waterY + 4.9f; camZ = 11f; camSpd = 0; held = false; dvCam = 0;
+        camX = rider.px; lookX = rider.px; camY = rider.waterY + up; camZ = back; camSpd = 0; held = false; dvCam = 0;
     }
 
     public void Step(float dt)
@@ -65,6 +96,7 @@ public class ChaseCamera : MonoBehaviour
             return;
         }
         held = false;
+        if (!fitted && r.running && !r.wipe && !r.airborne) { fitT += dt; if (fitT > 0.6f) Fit(); }
         bool under = dive != null && dive.On;
         bool diveShot = dive != null && (dive.On || dive.Launch > Dive.LaunchLoad);   // the handover is the moment he leaves, not the crouch
         bool isle = island != null && island.Ashore;
@@ -75,7 +107,7 @@ public class ChaseCamera : MonoBehaviour
         camX = r.px;
         lookX = r.px;
         float eyeUp = up - swCam * 2.15f + airH * (0.62f + 0.38f * glide);
-        float aimUp = 1.05f + swCam * 1.5f + airH * (0.62f + 0.38f * glide) + glide * 7.5f;
+        float aimUp = (up - AimDrop) + swCam * 1.5f + airH * (0.62f + 0.38f * glide) + glide * 7.5f;
         if (!isle)
         {
             // ...and it stands down entirely once he is ashore: one owner of the camera at a time (web 46862)

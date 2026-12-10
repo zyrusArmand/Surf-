@@ -153,6 +153,7 @@ public class Bootstrap : MonoBehaviour
             if (riderReflShift != 0f) { rider.transform.position -= new Vector3(0f, riderReflShift, 0f); riderReflShift = 0f; }
         };
         chase = camGo.AddComponent<ChaseCamera>(); chase.rider = rider; chase.cam = cam; chase.dive = dive; chase.island = island; chase.chute = chute; island.chase = chase; chute.chase = chase;
+        chase.Refit(pug, rig);
 
         // post: bloom, a touch of vignette, ACES
         var volGo = new GameObject("Volume"); var vol = volGo.AddComponent<UnityEngine.Rendering.Volume>(); vol.isGlobal = true;
@@ -436,6 +437,7 @@ public class Bootstrap : MonoBehaviour
             // which also takes the sky's reflection and the scene's GI; the rider stays on URP Lit)
         }
         if (beach != null) beach.SetBoard(b.id);
+        if (chase != null) chase.Refit(pug, rig);      // the camera frames him as the web does, measured once he rides
     }
 
     // ---- hooks for the automatic screenshots (CI's WebGL build, driven from a test page with
