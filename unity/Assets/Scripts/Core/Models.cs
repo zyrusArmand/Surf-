@@ -38,7 +38,7 @@ public static class Models
     /// how much of his own colour he keeps as glow: none left him too dark against the sun (the web
     /// lifts his shadow side with a rim light and a stronger fill, which this stands in for); all of
     /// it was the blurry haze. Enough to lift the shade, nowhere near enough to bloom.
-    public const float RiderFill = 0f;           // the rider key light (Bootstrap) lifts him instead: a glow only flattened and faded him
+    public const float RiderFill = 0.12f;        // a whisper of it: the key light (Bootstrap) does the lifting; 0.3 flattened and faded him
 
     public static void Matte(GameObject go)
     {

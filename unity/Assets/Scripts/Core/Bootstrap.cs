@@ -837,7 +837,7 @@ public class Bootstrap : MonoBehaviour
             var go = new GameObject("RiderKeyLight");
             key = go.AddComponent<Light>();
             key.type = LightType.Spot; key.range = 26f; key.spotAngle = 26f; key.innerSpotAngle = 14f;
-            key.intensity = 1.6f; key.color = new Color(1f, 0.95f, 0.88f);
+            key.intensity = 3.0f; key.color = new Color(1f, 0.95f, 0.88f);
             key.shadows = Application.isMobilePlatform ? LightShadows.None : LightShadows.Soft;
             key.shadowStrength = 0.65f; key.shadowNearPlane = 0.5f;
         }
