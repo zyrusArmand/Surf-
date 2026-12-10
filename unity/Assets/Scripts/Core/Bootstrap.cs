@@ -438,6 +438,28 @@ public class Bootstrap : MonoBehaviour
         }
         if (beach != null) beach.SetBoard(b.id);
         if (chase != null) chase.Refit(pug, rig);      // the camera frames him as the web does, measured once he rides
+        Sharpen(pug);
+    }
+
+    // The rider's fur is seen small and side-on all ride, where plain bilinear sampling of the far
+    // mip levels goes soft: more samples at a slant and a touch finer mip level. Nothing about the
+    // textures themselves changes -- their size, colour or detail -- only how they are read.
+    static void Sharpen(Transform who)
+    {
+        if (who == null) return;
+        foreach (var r in who.GetComponentsInChildren<Renderer>(true))
+            foreach (var m in r.sharedMaterials)
+            {
+                if (m == null) continue;
+                foreach (var prop in m.GetTexturePropertyNames())
+                {
+                    var t = m.GetTexture(prop);
+                    if (t == null || t is RenderTexture) continue;
+                    t.anisoLevel = Mathf.Max(t.anisoLevel, 8);
+                    if (t.filterMode == FilterMode.Bilinear) t.filterMode = FilterMode.Trilinear;
+                    t.mipMapBias = -0.5f;
+                }
+            }
     }
 
     // ---- hooks for the automatic screenshots (CI's WebGL build, driven from a test page with

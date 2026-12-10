@@ -43,6 +43,10 @@ public class ChaseCamera : MonoBehaviour
     // measures him once he is riding and puts the eye where his body sits in the frame as it does in
     // the web's -- the same size, at the same place on the screen, the same 8.75 degrees down.
     public bool matchWeb = true;
+    // and then a little nearer and lower than the web, as asked: the eye's distance from him and its
+    // height above him as shares of the web's (1 = exactly the web's framing)
+    [Range(0.6f, 1.2f)] public float closer = 0.88f;
+    [Range(0.5f, 1.2f)] public float lower = 0.8f;
     const float WebH = 2.12f, WebDz = 10.15f, WebDy = 3.61f, AimDrop = 3.85f;
     Transform fitRig, fitPug; bool fitted; float fitT;
 
@@ -64,8 +68,8 @@ public class ChaseCamera : MonoBehaviour
         float cz = b.center.z - fitRig.position.z;                      // his middle behind the rig (toward the camera is +z)
         float cy = b.center.y - fitRig.position.y;                      // and above it
         float rigUp = Mathf.Clamp(fitRig.position.y - rider.waterY, -0.5f, 1.5f);
-        back = Mathf.Clamp(cz + s * WebDz, 5f, 18f);
-        up = Mathf.Clamp(rigUp + cy + s * WebDy, 1.5f, 9f);
+        back = Mathf.Clamp(cz + s * WebDz * closer, 5f, 18f);
+        up = Mathf.Clamp(rigUp + cy + s * WebDy * lower, 1.5f, 9f);
     }
 
     // ---- the dive's own three numbers (web _dvCam/_dvX/_dvY/_dvZ) ----
