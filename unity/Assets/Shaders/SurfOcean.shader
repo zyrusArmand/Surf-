@@ -606,7 +606,7 @@ Shader "Surf/Ocean"
                             // the wash off its outer side, fading outward, widest off the outside of a turn
                             float side = sgn * (i.w.x - rx);
                             float ww = (0.22 + back * 0.05) * (0.5 + 2.6 * outside);
-                            float wash = smoothstep(-0.08, 0.04, side) * exp(-max(side, 0.0) / ww);
+                            float wash = smoothstep(-0.30, 0.30, side) * exp(-max(side, 0.0) / ww);   // a soft inner edge, not a hard bar
                             washF = max(washF, wash * (0.30 + 0.70 * outside));
                         }
                         // the lines fray into pieces at once and are gone within a dozen feet: broken by the
@@ -615,8 +615,10 @@ Shader "Surf/Ocean"
                         float brkT = 0.40 + 0.25 * saturate(back / 14.0);
                         float brk = smoothstep(brkT, brkT + 0.22, nF * 0.6 + nB * 0.4);
                         float lineV = 0.6 * lineF * brk * exp(-back / 12.0);
-                        float washV = washF * smoothstep(0.28, 0.52, nF * 0.55 + nB * 0.45 + (washF - 0.5) * 0.55) * exp(-back / 26.0);
-                        float speck = smoothstep(0.78, 0.88, nB) * washF * exp(-back / 14.0) * 0.6;
+                        // the turn's wash: streaky, gentler and shorter -- with its hard inner edge and blotchy
+                        // breakup it read as a bright bar with camouflage beside it whenever he carved
+                        float washV = 0.65 * washF * smoothstep(0.38, 0.78, nF * 0.7 + nB * 0.3) * exp(-back / 14.0);
+                        float speck = smoothstep(0.82, 0.92, nB) * washF * exp(-back / 10.0) * 0.4;
                         float rf = saturate(max(lineV, washV) + speck) * startF * wk;
                         float halfL = 0.58 + back * 0.06;
                         float slick = (1.0 - smoothstep(halfL - 0.25, halfL, abs(i.w.x - cxr))) * smoothstep(2.0, 6.0, back) * exp(-back / 30.0) * wk;
