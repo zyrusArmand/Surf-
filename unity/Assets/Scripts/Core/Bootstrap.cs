@@ -419,7 +419,7 @@ public class Bootstrap : MonoBehaviour
         bool proc = Resources.Load<GameObject>("Models/" + rid) == null && ProcRider.Has(rid);
         pug = (proc ? ProcRider.Build(rid, rig) : Models.Spawn(rid, rig, 1.9f, PrimitiveType.Capsule)).transform;
         pug.localPosition = new Vector3(0, 0.19f, 0.2f); pug.localRotation = Quaternion.Euler(0, -70f, 0);
-        if (!proc) Models.Matte(pug.gameObject);        // no self-glow, matt fur, as the web lights him (before the gear goes on)
+        if (!proc) { Models.Matte(pug.gameObject); Models.FaceAcross(pug); }   // no self-glow, matt fur, square across the board, as the web has him (before the gear and the rig)
         if (pug.name.EndsWith("(stand-in)")) { pug.localScale = new Vector3(0.9f, 0.95f, 0.9f); pug.localPosition = new Vector3(0, 1.0f, 0.2f); pug.GetComponent<Renderer>().material.color = new Color(0.85f, 0.75f, 0.6f); }
         // the file's own clips would overwrite the bones every frame; the rig poses him instead
         foreach (var a in pug.GetComponentsInChildren<Animation>(true)) { a.Stop(); a.enabled = false; }
@@ -440,6 +440,7 @@ public class Bootstrap : MonoBehaviour
         if (beach != null) beach.SetBoard(b.id);
         if (chase != null) chase.Refit(pug, rig);      // the camera frames him as the web does, measured once he rides
         Sharpen(pug);
+        if (!proc) Models.Edges(pug.gameObject);        // his limbs drawn as shapes against his body
     }
 
     // The rider's fur is seen small and side-on all ride, where plain bilinear sampling of the far

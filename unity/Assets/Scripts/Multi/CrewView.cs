@@ -28,7 +28,7 @@ public class CrewView : MonoBehaviour
                 body.transform.localPosition = new Vector3(0f, 0.19f, 0.2f); body.transform.localRotation = Quaternion.Euler(0f, -70f, 0f);
                 foreach (var a in body.GetComponentsInChildren<Animation>(true)) { a.Stop(); a.enabled = false; }
                 foreach (var a in body.GetComponentsInChildren<Animator>(true)) a.enabled = false;
-                if (!proc) Models.Matte(body);                 // lit as yours is
+                if (!proc) { Models.Matte(body); Models.FaceAcross(body.transform); }   // lit and stood as yours is
                 look.body = body.transform;
                 // posed by the same rigs as yours: stood on the board, and able to throw a punch or a kick
                 if (proc) { look.prig = body.AddComponent<ProcRig>(); look.prig.Init(null); if (!look.prig.Ready) look.prig = null; }

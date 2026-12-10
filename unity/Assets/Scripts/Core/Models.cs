@@ -64,6 +64,58 @@ public static class Models
         }
     }
 
+    /// Stand a rider square across his board, as the web does (web 21480-21513): where his face
+    /// points is read off his own head and muzzle bones, and he is turned so it points across the
+    /// board toward the right of the frame, three degrees round toward the camera -- the web's 93
+    /// degree stance. The fixed turn he is set to on the board alone left him facing round into
+    /// the lens, three-quarters on. Call before the rig takes his rest pose.
+    public static void FaceAcross(Transform who)
+    {
+        if (who == null) return;
+        Transform h = null, f = null;
+        var all = who.GetComponentsInChildren<Transform>(true);
+        foreach (var t in all) if (t.name.ToLowerInvariant() == "head") { h = t; break; }
+        foreach (var name in new[] { "headfront", "headend", "head_end", "headtip", "muzzle", "nose", "snout", "jaw" })
+        {
+            foreach (var t in all) if (t.name.ToLowerInvariant() == name) { f = t; break; }
+            if (f != null) break;
+        }
+        if (h == null || f == null) return;
+        var d = f.position - h.position; d.y = 0f;
+        if (d.sqrMagnitude < 1e-8f) return;
+        // the web's facing, +x and a touch toward the lens, in this port's frame: the ride camera
+        // looks down -z, so the right of the frame is -x here and the lens is toward +z
+        var parent = who.parent;
+        var want = new Vector3(-0.9988f, 0f, 0.049f);
+        if (parent != null) want = parent.TransformDirection(want);
+        want.y = 0f;
+        who.Rotate(0f, Vector3.SignedAngle(d, want, Vector3.up), 0f, Space.World);
+    }
+
+    /// the contour pass (Surf/RiderEdge) added over every one of his renderers: limbs read as shapes
+    static Material edgeMat;
+    public static void Edges(GameObject go)
+    {
+        if (go == null) return;
+        if (edgeMat == null)
+        {
+            var keep = Resources.Load<Material>("ShaderKeep/Surf_RiderEdge");
+            var sh = keep != null ? keep.shader : Shader.Find("Surf/RiderEdge");
+            if (sh == null || !sh.isSupported) return;
+            edgeMat = new Material(sh) { name = "rider edge" };
+        }
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r is ParticleSystemRenderer) continue;
+            var mats = r.sharedMaterials;
+            bool has = false; foreach (var m in mats) if (m == edgeMat) has = true;
+            if (has) continue;
+            var more = new Material[mats.Length + 1];
+            System.Array.Copy(mats, more, mats.Length); more[mats.Length] = edgeMat;
+            r.sharedMaterials = more;
+        }
+    }
+
     /// A material whose shader does not run on this pipeline draws bright pink. That happens when
     /// a model was imported before the project switched to URP. Swap any such material for a URP
     /// Lit one carrying the same colour and texture, so the model shows up either way.
