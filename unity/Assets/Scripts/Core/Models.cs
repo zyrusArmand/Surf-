@@ -28,6 +28,34 @@ public static class Models
         return go;
     }
 
+    /// A rider's fur, lit as the web lights it (web 21604-21619): the character files come with their
+    /// colour texture wired into the EMISSIVE slot at full strength as well, so the animal glows by
+    /// itself -- flat, and bright enough past white that the bloom smears a haze round him, which
+    /// reads as a blurry rider. The web switches that glow off and makes the fur matt (roughness at
+    /// least 0.88, no metal); so does this. The texture itself is left exactly as it is. Works on
+    /// the copies each renderer gets, so the model file's own materials are never touched.
+    public static void Matte(GameObject go)
+    {
+        if (go == null) return;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r is ParticleSystemRenderer) continue;
+            var mats = r.materials;                                  // this renderer's own copies
+            foreach (var m in mats)
+            {
+                if (m == null) continue;
+                foreach (var k in new[] { "emissiveFactor", "_EmissionColor" }) if (m.HasProperty(k)) m.SetColor(k, Color.black);
+                foreach (var k in new[] { "emissiveTexture", "_EmissionMap" }) if (m.HasProperty(k)) m.SetTexture(k, null);
+                m.DisableKeyword("_EMISSION");
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+                if (m.HasProperty("roughnessFactor")) m.SetFloat("roughnessFactor", Mathf.Max(m.GetFloat("roughnessFactor"), 0.88f));
+                foreach (var k in new[] { "_Smoothness", "_Glossiness" }) if (m.HasProperty(k)) m.SetFloat(k, Mathf.Min(m.GetFloat(k), 0.12f));
+                foreach (var k in new[] { "metallicFactor", "_Metallic" }) if (m.HasProperty(k)) m.SetFloat(k, 0f);
+            }
+            r.materials = mats;
+        }
+    }
+
     /// A material whose shader does not run on this pipeline draws bright pink. That happens when
     /// a model was imported before the project switched to URP. Swap any such material for a URP
     /// Lit one carrying the same colour and texture, so the model shows up either way.

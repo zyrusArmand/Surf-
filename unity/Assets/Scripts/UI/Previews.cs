@@ -421,6 +421,7 @@ public static class Previews
         foreach (var a in go.GetComponentsInChildren<Animation>(true)) { a.Stop(); a.enabled = false; }
         foreach (var a in go.GetComponentsInChildren<Animator>(true)) a.enabled = false;
         if (proc) { Portrait(go); return; }
+        Models.Matte(go);                                   // lit as he is in the game, not glowing
         // riderPortrait: the standing pose he uses between runs, at full weight
         var rig = go.AddComponent<RiderRig>(); rig.Init(null);
         if (rig.Ready) { rig.SetBoard(null); rig.Idle(1f, 1f); }
