@@ -476,7 +476,9 @@ public class Bootstrap : MonoBehaviour
     // ---- hooks for the automatic screenshots (CI's WebGL build, driven from a test page with
     // unityInstance.SendMessage("Surf", ...)): start a run as the title's tap does, and pin the
     // hour so a shot can be taken at sunrise, noon or sunset. Nothing in the game calls them.
-    void ShotPlay() { if (ready && !rider.running) Play(); }
+    // the editor's screenshot run (SurfShots): a clear sea, so nothing ends it before the last shot
+    bool shotRun;
+    void ShotPlay() { if (ready && !rider.running) { Play(); shotRun = true; } }
     void ShotDay(float t) { if (day != null) day.pin = t; }     // 0..2, the cycle's own clock; below 0 follows the run again
 
     void Play()
@@ -506,6 +508,7 @@ public class Bootstrap : MonoBehaviour
     /// the title: the ride stops, he floats in the lane, the dial comes up
     void Menu()
     {
+        shotRun = false;
         if (mp != null && mp.On) { mp.Stop(); spawner.seed = -1; }
         if (rig != null && !rig.gameObject.activeSelf) rig.gameObject.SetActive(true);   // hidden while he watched a round out
         if (Wheel.RunEnd() | loanBack) { loanBack = false; BuildRider(); }        // a loan from the wheel is given back
@@ -607,6 +610,7 @@ public class Bootstrap : MonoBehaviour
         {
             rider.Step(dt); runSecs += dt;
             Sfx.RideBed(rider.speed, rider.carve, rider.airborne, Mathf.Max(dive.Sub, rider.Submerged ? 1f : 0f), ufo.Duck);
+            if (shotRun) spawner.holdCast = true;            // the screenshot run casts nothing to hit
             spawner.Step(dt);
             // the shared ocean has the obstacles alone: the set wave, the island, the saucer and the
             // rest each come at their own time and place, and would come for one surfer and not the others
