@@ -158,10 +158,12 @@ Shader "Surf/Ocean"
                 float arm = 0.55 + 0.30 * max(dz, 0.0);
                 float da = ax - arm;
                 float wide = 0.30 + 0.07 * max(dz, 0.0);        // each ridge a broad swell, broadening as it travels (narrower read as a drawn line)
-                float ridge = exp(-da * da / wide) * smoothstep(-1.6, -0.2, dz) * exp(-max(dz, 0.0) / 18.0)
+                // settling over 8 ft rather than 18: left standing that long, a low sun glinted along both
+                // crests all the way down the screen and drew two dashed lines like road markings
+                float ridge = exp(-da * da / wide) * smoothstep(-1.6, -0.2, dz) * exp(-max(dz, 0.0) / 8.0)
                             * (1.0 + 0.5 * _WakeC * (sx >= 0.0 ? 1.0 : -1.0));
                 float trough = exp(-ax * ax / 0.35) * smoothstep(-0.2, 0.9, dz) * exp(-max(dz, 0.0) / 6.0);
-                return _WakeA * (0.55 * ridge - 0.22 * trough);
+                return _WakeA * (0.42 * ridge - 0.22 * trough);
             }
 
             // The jet ski's wake (web wakeBump 3782-3794, and its copy in the web's sea 4255-4266):
