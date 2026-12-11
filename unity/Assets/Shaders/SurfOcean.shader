@@ -146,6 +146,9 @@ Shader "Surf/Ocean"
             // came from. _WakeC is the carve (-1..1): the arm on the side he is moving toward stands
             // taller, so the two catch the light differently through a turn.
             float _WakeP[8]; float _WakeC;
+            // the editor's diagnostic shots (SurfShots) switch one thing off at a time: 1 the rails' foam, wash
+            // and slick, 2 the wake's ridges and trough, 3 the reflection. Always 0 in the game.
+            float _SurfDebug;
             float wakeCx(float dz)
             {
                 float u = clamp(dz / 5.0, 0.0, 6.999); int i0 = (int)u;      // samples 5 ft apart (Bootstrap)
@@ -234,7 +237,7 @@ Shader "Surf/Ocean"
                     }
                 }
                 // the rider's wake: a ridge in the water itself, so it is lit and foamed like a wave
-                if (_WakeA > 0.001)
+                if (_WakeA > 0.001 && _SurfDebug != 2.0)
                 {
                     // the height here; its slope is taken per pixel in frag, since the ridges are
                     // narrower than the sea's vertices are apart
@@ -376,7 +379,7 @@ Shader "Surf/Ocean"
                 }
                 // the wake's slope, per pixel: lit as water standing up along the rails and peeling off
                 // the tail, not painted on a flat sea
-                if (_WakeA > 0.001)
+                if (_WakeA > 0.001 && _SurfDebug != 2.0)
                 {
                     float2 pw = float2(i.w.x, i.w.z + _Dist); const float we = 0.05;
                     float gx = (wakeH(pw + float2(we, 0)) - wakeH(pw - float2(we, 0))) / (2.0 * we);
@@ -487,7 +490,7 @@ Shader "Surf/Ocean"
                 float3 skyRefl = lerp(_SkyLo.rgb, _SkyHi.rgb, smoothstep(0.0, 0.62, ry));
                 // the world in the water: the mirrored point looked up in the reflection, bent by the
                 // ripple; the painted sky gradient stays underneath it as the web's fallback
-                if (_ReflOn > 0.5)
+                if (_ReflOn > 0.5 && _SurfDebug != 3.0)
                 {
                     // The ripple bends it by a small, fixed amount (it grew with distance before, and along
                     // the view that read as a gap).
@@ -580,7 +583,7 @@ Shader "Surf/Ocean"
                 // them the slick the board leaves, darker and calmer than the sea either side. Drawn into
                 // the water and pinned to it (z - _Run), streaked along the track rather than blotted,
                 // and worked out only near the track, not over the whole sea.
-                if (_WakeA > 0.001)
+                if (_WakeA > 0.001 && _SurfDebug != 1.0)
                 {
                     float dzr = (i.w.z + _Dist) - (_Dist + _WakeZ);
                     float back = max(dzr, 0.0);

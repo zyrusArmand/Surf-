@@ -11,7 +11,7 @@ public static class SurfShots
 {
     const string Pending = "SurfShots.pending", Dir = "Shots~";
     static readonly (string name, float hour)[] Hours = { ("sunrise", 0.14f), ("noon", 0.5f), ("sunset", 0.88f) };
-    static double t0; static int step;
+    static double t0, diagT; static int step; static bool shotPending;
 
     // entering play mode reloads the scripts, so the request is carried across in SessionState
     static SurfShots()
@@ -21,7 +21,7 @@ public static class SurfShots
             if (s == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(Pending, false))
             {
                 SessionState.SetBool(Pending, false);
-                t0 = EditorApplication.timeSinceStartup; step = 0;
+                t0 = EditorApplication.timeSinceStartup; step = 0; shotPending = false; Shader.SetGlobalFloat("_SurfDebug", 0f);
                 EditorApplication.update += Tick;
             }
         };
@@ -56,8 +56,23 @@ public static class SurfShots
                 step++;
             }
         }
+        // then the diagnostic shots: sunrise again, and one shot each with a suspect switched off in
+        // the sea (Surf/Ocean _SurfDebug: 0 nothing off, 1 the rails' foam, 2 the wake's shape, 3 the
+        // reflection), so what draws something can be told from the pictures alone
         else if (step == 2 + Hours.Length * 2 && t > 13 + Hours.Length * 8 + 1)
         {
+            if (surf != null) surf.SendMessage("ShotDay", Hours[0].hour, SendMessageOptions.DontRequireReceiver);
+            step++; diagT = t + 6;
+        }
+        else if (step > 2 + Hours.Length * 2 && step <= 2 + Hours.Length * 2 + 4 && t > diagT)
+        {
+            int k = step - (3 + Hours.Length * 2);
+            if (shotPending) { Shot("diag" + k); shotPending = false; step++; diagT = t + 0.5; }
+            else { Shader.SetGlobalFloat("_SurfDebug", k); shotPending = true; diagT = t + 1.5; }
+        }
+        else if (step == 3 + Hours.Length * 2 + 4 && t > diagT)
+        {
+            Shader.SetGlobalFloat("_SurfDebug", 0f);
             step++;
             EditorApplication.update -= Tick;
             EditorApplication.ExitPlaymode();
