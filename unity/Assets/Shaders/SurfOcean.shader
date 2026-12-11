@@ -163,7 +163,7 @@ Shader "Surf/Ocean"
                 float ridge = exp(-da * da / wide) * smoothstep(-1.6, -0.2, dz) * exp(-max(dz, 0.0) / 8.0)
                             * (1.0 + 0.5 * _WakeC * (sx >= 0.0 ? 1.0 : -1.0));
                 float trough = exp(-ax * ax / 0.35) * smoothstep(-0.2, 0.9, dz) * exp(-max(dz, 0.0) / 6.0);
-                return _WakeA * (0.42 * ridge - 0.22 * trough);
+                return _WakeA * (0.30 * ridge - 0.22 * trough);   // lower: at noon their slopes caught the high sun as two bright streaks
             }
 
             // The jet ski's wake (web wakeBump 3782-3794, and its copy in the web's sea 4255-4266):
@@ -611,7 +611,7 @@ Shader "Surf/Ocean"
                             float side = sgn * (i.w.x - rx);
                             float ww = (0.22 + back * 0.05) * (0.5 + 2.6 * outside);
                             float wash = smoothstep(-0.30, 0.30, side) * exp(-max(side, 0.0) / ww);   // a soft inner edge, not a hard bar
-                            washF = max(washF, wash * (0.30 + 0.70 * outside));
+                            washF = max(washF, wash * (0.04 + 0.96 * outside));   // a turn's (riding straight it drew two dashed lines down the screen)
                         }
                         // the lines fray into pieces at once and are gone within a dozen feet: broken by the
                         // fine streaks and the bubbles rather than the long drawn-out noise (which left them
@@ -625,8 +625,8 @@ Shader "Surf/Ocean"
                         float speck = smoothstep(0.82, 0.92, nB) * washF * exp(-back / 10.0) * 0.4;
                         float rf = saturate(max(lineV, washV) + speck) * startF * wk;
                         float halfL = 0.58 + back * 0.06;
-                        float slick = (1.0 - smoothstep(halfL - 0.25, halfL, abs(i.w.x - cxr))) * smoothstep(2.0, 6.0, back) * exp(-back / 30.0) * wk;
-                        col = lerp(col, col * float3(0.82, 0.88, 0.90), slick * 0.25);
+                        float slick = (1.0 - smoothstep(halfL - 0.6, halfL + 0.3, abs(i.w.x - cxr))) * smoothstep(2.0, 6.0, back) * exp(-back / 12.0) * wk;
+                        col = lerp(col, col * float3(0.82, 0.88, 0.90), slick * 0.08);   // barely: stronger, it ran back as a dark road between the dashes
                         col = lerp(col, float3(0.95, 0.975, 1.0) * lerp(0.80, 1.0, saturate(_Light)), rf * 0.92);
                         foam = max(foam, rf);
                     }

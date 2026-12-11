@@ -8,6 +8,7 @@ public class Bootstrap : MonoBehaviour
     BoardController rider; Spawner spawner; ChaseCamera chase; Hud hud; DayCycle day; Ocean ocean; Intro intro; BeachEdit beachEdit;
     Multi mp; MpHud mpHud; Net net; bool mpPending;          // the shared ocean and its modes (Multi); the round about to start
     Fx fx;
+    readonly System.Collections.Generic.List<MeshRenderer> fins = new System.Collections.Generic.List<MeshRenderer>();
     ParticleSystem spray; Transform rig, pug; RiderRig riderRig; ProcRig procRig; float wakeA;
     Beach beach; Camera cam; GameObject boardGo; SetWave setWave; Whirlpool whirl; Crate crate; Shop shop; Coconuts cocos; Ufo ufo; Dive dive; Island island; Chute chute;
     Quests quests; QuestBoard questBoard; StatsPanel stats; SettingsPanel settings; SchoolPanel school; ProfilePanel profile; GuidePanel guide;
@@ -421,6 +422,7 @@ public class Bootstrap : MonoBehaviour
         var b = BoardCatalog.Get(string.IsNullOrEmpty(SaveData.S.wheelLoan) ? SaveData.S.equipped : SaveData.S.wheelLoan);
         var board = BoardMesh.Build(b); board.transform.SetParent(rig, false); boardGo = board; Hull.Board = board; Hull.ClearMarks();
         boardBasePos = board.transform.localPosition; boardBaseRot = board.transform.localRotation;
+        fins.Clear(); foreach (var fr in board.GetComponentsInChildren<MeshRenderer>(true)) if (fr.name == "fin") fins.Add(fr);
         MeasureHull(); Solidify();
         rider.ApplyStats(RideStats.For(b.id, string.IsNullOrEmpty(SaveData.S.wheelRider) ? SaveData.S.rider : SaveData.S.wheelRider));
         // the rider: a file when there is one, else one of the web's eleven built from primitives
@@ -751,6 +753,14 @@ public class Bootstrap : MonoBehaviour
             // 28408-28445), so it is placed in the world rather than in the rig he is tumbling with
             if (rider.wipe && rider.boardFree && spawner.eater == null)
                 boardGo.transform.SetPositionAndRotation(rider.boardAt + rider.boardRot * boardBasePos, rider.boardRot * boardBaseRot);
+        }
+        // The fins hang below the hull, and the sea is held just under the hull's bottom so it never
+        // comes through the deck: on the water that left them standing in the air under the tail, as
+        // if the board hovered. They are under the water there, so they are not drawn there; in the
+        // air, in a wipeout and on the beach they show.
+        {
+            bool showFins = beach.Showing || !rider.running || rider.airborne || rider.wipe;
+            foreach (var fr in fins) if (fr != null && fr.enabled != showFins) fr.enabled = showFins;
         }
         if (riderRig != null) riderRig.tuckW = rider.kfTuck;
         if (procRig != null) procRig.tuckW = rider.kfTuck;
