@@ -447,7 +447,9 @@ Shader "Surf/Ocean"
                 float3 Ng = normalize(N + float3(wob.x, 0, wob.y) * 0.44);
                 float lowSun = smoothstep(0.46, 0.04, L.y);
                 float gl = pow(max(dot(Ng, H), 0.0), lerp(78.0, 22.0, lowSun)) * 0.62;
-                gl *= smoothstep(-0.10, 0.05, L.y) * lerp(0.55, 1.0, lowSun);
+                // with the sun high the glitter lies right in front of him, over a wide patch, and at the
+                // old 0.55 it blew out to white blotches at noon: far less of it up there; low sun unchanged
+                gl *= smoothstep(-0.10, 0.05, L.y) * lerp(0.30, 1.0, lowSun);
                 // the cumulus overhead throw big soft shadows that drift with them: a tiling noise read
                 // very blurred at a few hundred feet a tile and scrolled with the cloud layer's wind
                 // (DayCycle). Where one lies, the sun's glint and sparkle mostly go and the water and
@@ -692,7 +694,7 @@ Shader "Surf/Ocean"
                 // the maths above runs in plain sRGB numbers, as the web's does; to linear here
                 col = pow(saturate(col), 2.2);
                 // the brightest glints go past white, so bloom picks out the sparkle and leaves the rest of the sea alone
-                col += pow(_Glow.rgb, 2.2) * max(0.0, (spec + gl) * shade - 0.30) * 2.6 * (1.0 - fog);
+                col += pow(_Glow.rgb, 2.2) * max(0.0, (spec + gl) * shade - lerp(0.60, 0.30, lowSun)) * 2.6 * (1.0 - fog);   // only the brightest pin-points bloom with the sun high
                 return half4(col * _Light, 1);
             }
             ENDHLSL
