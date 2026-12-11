@@ -614,7 +614,7 @@ Shader "Surf/Ocean"
                         // whole for forty feet, two solid white ski tracks down the screen)
                         float brkT = 0.40 + 0.25 * saturate(back / 14.0);
                         float brk = smoothstep(brkT, brkT + 0.22, nF * 0.6 + nB * 0.4);
-                        float lineV = 0.6 * lineF * brk * exp(-back / 12.0);
+                        float lineV = 0.5 * lineF * brk * exp(-back / 5.0);    // gone within a board length or two: further back, on dark water, they read as road markings
                         // the turn's wash: streaky, gentler and shorter -- with its hard inner edge and blotchy
                         // breakup it read as a bright bar with camouflage beside it whenever he carved
                         float washV = 0.65 * washF * smoothstep(0.38, 0.78, nF * 0.7 + nB * 0.3) * exp(-back / 14.0);
