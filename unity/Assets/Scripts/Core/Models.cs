@@ -111,6 +111,25 @@ public static class Models
         who.Rotate(0f, Vector3.SignedAngle(d, want, Vector3.up), 0f, Space.World);
     }
 
+    /// Where on his board he stands, as the web has him (measured in a browser while riding): the
+    /// middle of his body 0.85 ft behind the rig's origin, toward the tail and the camera, over the
+    /// pad. The fixed seat put him nearer the middle of the board, so with the same camera more of
+    /// the board showed in front of the lens and it read as a much longer board.
+    public const float WebStandZ = 0.85f;
+    public static void StandLikeWeb(Transform who)
+    {
+        if (who == null || who.parent == null) return;
+        bool any = false; Bounds b = default;
+        foreach (var r in who.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r is ParticleSystemRenderer) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) return;
+        float cz = who.parent.InverseTransformPoint(b.center).z;
+        who.localPosition += new Vector3(0f, 0f, Mathf.Clamp(WebStandZ - cz, -1.5f, 1.5f));
+    }
+
     /// the contour pass (Surf/RiderEdge) added over every one of his renderers: limbs read as shapes
     static Material edgeMat;
     public static void Edges(GameObject go)

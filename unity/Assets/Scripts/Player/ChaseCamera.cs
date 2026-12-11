@@ -45,13 +45,13 @@ public class ChaseCamera : MonoBehaviour
     public bool matchWeb = true;
     // and then a little nearer and lower than the web, as asked: the eye's distance from him and its
     // height above him as shares of the web's (1 = exactly the web's framing)
-    [Range(0.5f, 1.2f)] public float closer = 0.72f;
-    [Range(0.5f, 1.2f)] public float lower = 0.75f;
+    [Range(0.5f, 1.2f)] public float closer = 1f;     // 1 = the web's framing exactly
+    [Range(0.5f, 1.2f)] public float lower = 1f;
     // In a carve the board yaws and rolls, and with the eye this close its tail swings right across
     // the lens and he turns round to face it. So the eye eases back and up with the carve, by these
     // many feet at a full one, and comes back in as he straightens out.
-    [Range(0f, 5f)] public float carveBack = 2.6f;
-    [Range(0f, 2f)] public float carveUp = 0.7f;
+    [Range(0f, 5f)] public float carveBack = 0f;     // the web has none: off, so the shot is the web's
+    [Range(0f, 2f)] public float carveUp = 0f;
     float carveEase;
     const float WebH = 2.12f, WebDz = 10.15f, WebDy = 3.61f, AimDrop = 3.85f;
     Transform fitRig, fitPug; bool fitted; float fitT;
