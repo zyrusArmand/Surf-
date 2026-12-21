@@ -166,9 +166,9 @@ Shader "Surf/Ocean"
                 float ridge = exp(-da * da / wide) * smoothstep(-1.6, -0.2, dz) * exp(-max(dz, 0.0) / 8.0)
                             // in a carve the water the outside rail pushes aside stands up as a bulge on that side,
                             // and the inside one settles: riding straight both stay low
-                            * (1.0 + 2.2 * saturate(_WakeC * (sx >= 0.0 ? 1.0 : -1.0)) - 0.5 * saturate(-_WakeC * (sx >= 0.0 ? 1.0 : -1.0)));
+                            * (1.0 + 0.8 * saturate(_WakeC * (sx >= 0.0 ? 1.0 : -1.0)) - 0.4 * saturate(-_WakeC * (sx >= 0.0 ? 1.0 : -1.0)));
                 float trough = exp(-ax * ax / 0.35) * smoothstep(-0.2, 0.9, dz) * exp(-max(dz, 0.0) / 6.0);
-                return _WakeA * (0.30 * ridge - 0.22 * trough);   // lower: at noon their slopes caught the high sun as two bright streaks
+                return _WakeA * (0.24 * ridge - 0.06 * trough);   // barely a hollow: a board leaves smoothed water, not a trench   // lower: at noon their slopes caught the high sun as two bright streaks
             }
 
             // The jet ski's wake (web wakeBump 3782-3794, and its copy in the web's sea 4255-4266):
@@ -239,12 +239,10 @@ Shader "Surf/Ocean"
                     }
                 }
                 // the rider's wake: a ridge in the water itself, so it is lit and foamed like a wave
-                if (_WakeA > 0.001 && _SurfDebug != 2.0)
-                {
-                    // the height here; its slope is taken per pixel in frag, since the ridges are
-                    // narrower than the sea's vertices are apart
-                    h += wakeH(p);
-                }
+                // (the rider's wake is NOT built into the sea's shape: at three quarters of a foot between
+                // vertices its ridges and trough came out as a faceted trench with hard walls cut along
+                // his track. It is shaded per pixel in frag instead, as the shallow, smoothed water a
+                // real board leaves.)
                 if (ripOn()) h += ripH(p);     // the splash rings, the same way
                 if (_SkiA > 0.001) h += skiH(p);   // and the jet ski's wake
             }
@@ -331,7 +329,6 @@ Shader "Surf/Ocean"
                 // kept out of it. Sampled at vertices three quarters of a foot apart, a ridge half a foot
                 // wide lands on a vertex every few feet, so it drew a dashed white line down one side of
                 // the track, and the trough a dark road down the middle. They are lit per pixel instead.
-                if (_WakeA > 0.001 && _SurfDebug != 2.0) h -= wakeH(float2(wp.x, wp.z + _Dist));
                 o.h = h;
                 o.pos = TransformWorldToHClip(wp);
                 o.sp = ComputeScreenPos(o.pos);
