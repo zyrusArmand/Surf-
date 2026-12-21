@@ -322,6 +322,11 @@ Shader "Surf/Ocean"
                 }
                 o.w = wp;
                 o.n = normalize(float3(-dhx, 1.0, -dhz));
+                // the colour and foam read the sea's height (i.h): the wake's narrow ridges and trough are
+                // kept out of it. Sampled at vertices three quarters of a foot apart, a ridge half a foot
+                // wide lands on a vertex every few feet, so it drew a dashed white line down one side of
+                // the track, and the trough a dark road down the middle. They are lit per pixel instead.
+                if (_WakeA > 0.001 && _SurfDebug != 2.0) h -= wakeH(float2(wp.x, wp.z + _Dist));
                 o.h = h;
                 o.pos = TransformWorldToHClip(wp);
                 o.sp = ComputeScreenPos(o.pos);
