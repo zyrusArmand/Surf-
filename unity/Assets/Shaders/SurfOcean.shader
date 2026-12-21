@@ -182,6 +182,17 @@ Shader "Surf/Ocean"
                 return s * 0.5 * exp(-max(d, 0.0) / 1.1);    // up to 6 inches, spreading a foot and more
             }
 
+            // Widths across the track are measured square to it, not straight across the lane: in a carve the
+            // board runs sideways, the track lies nearly across the screen, and a width taken across the
+            // lane was a sliver square to it -- every ridge, line and churn drawn as one razor-sharp
+            // line running out sideways from the board. This scales a distance across the lane to one
+            // square to the track there.
+            float wakeK(float dz)
+            {
+                float u = clamp(dz / 5.0, 0.0, 6.999); int i0 = (int)u;
+                float g = (_WakeP[i0 + 1] - _WakeP[i0]) / 5.0;
+                return rsqrt(1.0 + g * g);
+            }
             float wakeCx(float dz)
             {
                 float u = clamp(dz / 5.0, 0.0, 6.999); int i0 = (int)u;      // samples 5 ft apart (Bootstrap)
@@ -190,7 +201,7 @@ Shader "Surf/Ocean"
             float wakeH(float2 p)
             {
                 float dz = p.y - (_Dist + _WakeZ);              // feet behind the tail; negative is along the board
-                float sx = p.x - wakeCx(dz), ax = abs(sx);
+                float sx = (p.x - wakeCx(dz)) * wakeK(dz), ax = abs(sx);
                 float arm = 0.55 + 0.30 * max(dz, 0.0);
                 float da = ax - arm;
                 float wide = 0.60 + 0.12 * max(dz, 0.0);        // each ridge a broad swell, broadening as it travels (narrower read as a drawn line)
@@ -465,7 +476,7 @@ Shader "Surf/Ocean"
                 {
                     float2 pc = float2(i.w.x, i.w.z + _Dist);
                     float dzc = pc.y - (_Dist + _WakeZ);
-                    float axc = abs(pc.x - wakeCx(dzc));
+                    float axc = abs(pc.x - wakeCx(dzc)) * wakeK(dzc);
                     float wdt = 1.0 + 0.16 * max(dzc, 0.0) + 0.6 * abs(_WakeC);
                     float alongC = smoothstep(-5.5, -1.0, dzc) * (0.45 + 0.55 * smoothstep(-1.5, 0.5, dzc)) * exp(-max(dzc, 0.0) / 16.0);
                     float chopK = alongC * (1.0 - smoothstep(wdt * 0.55, wdt * 1.35, axc)) * saturate(_WakeA * 2.6);
@@ -662,7 +673,7 @@ Shader "Surf/Ocean"
                     // fading in off the tail rather than switched on along a line there (which drew a
                     // straight edge across the water behind the board), and following the wake's V: a
                     // churned strip straight behind, and foam along the two arms as they open
-                    float ax = abs(i.w.x - wakeCx(dz)), armF = 0.55 + 0.30 * max(dz, 0.0);
+                    float ax = abs(i.w.x - wakeCx(dz)) * wakeK(dz), armF = 0.55 + 0.30 * max(dz, 0.0);
                     float along = smoothstep(-1.6, -0.2, dz) * exp(-max(dz, 0.0) / 8.0);    // from where the rails meet the water, as the ridges do
                     float churn = saturate(1.0 - ax / (0.45 + 0.08 * max(dz, 0.0))) * 0.6 * smoothstep(-0.3, 0.8, dz);
                     float arms = exp(-(ax - armF) * (ax - armF) / (0.30 + 0.07 * max(dz, 0.0)));
@@ -690,8 +701,8 @@ Shader "Surf/Ocean"
                 {
                     float dzr = (i.w.z + _Dist) - (_Dist + _WakeZ);
                     float back = max(dzr, 0.0);
-                    float cxr = wakeCx(dzr);
-                    if (dzr > -4.0 && dzr < 60.0 && abs(i.w.x - cxr) < 3.6 + back * 0.25)
+                    float cxr = wakeCx(dzr), kr = wakeK(dzr);
+                    if (dzr > -4.0 && dzr < 60.0 && abs(i.w.x - cxr) * kr < 3.6 + back * 0.25)
                     {
                         // (worked out in a browser test bed of this same code, from the chase camera's
                         // view, against reference footage: two thin crisp lines, and off the outside of
@@ -709,12 +720,12 @@ Shader "Surf/Ocean"
                             float sgn = sd == 0 ? -1.0 : 1.0;
                             float outside = saturate(sgn * _WakeC);
                             float rx = cxr + sgn * (0.58 + back * 0.06 * (1.0 + 1.6 * outside));
-                            float ax = abs(i.w.x - rx);
+                            float ax = abs(i.w.x - rx) * kr;
                             // the line: thin and crisp, right on the rail's track
                             float cw = 0.045 + back * 0.003;     // thin, and staying thin (it widened into two painted stripes)
                             lineF = max(lineF, 1.0 - smoothstep(cw * 0.5, cw, ax + (nF - 0.5) * 0.05));
                             // the wash off its outer side, fading outward, widest off the outside of a turn
-                            float side = sgn * (i.w.x - rx);
+                            float side = sgn * (i.w.x - rx) * kr;
                             float ww = (0.22 + back * 0.05) * (0.5 + 2.6 * outside);
                             float wash = smoothstep(-0.30, 0.30, side) * exp(-max(side, 0.0) / ww);   // a soft inner edge, not a hard bar
                             washF = max(washF, wash * (0.04 + 0.96 * outside));   // a turn's (riding straight it drew two dashed lines down the screen)
@@ -734,7 +745,7 @@ Shader "Surf/Ocean"
                         float startW = lerp(startF, smoothstep(-3.6, -0.8, dzr), saturate(abs(_WakeC) * 1.5));
                         float rf = saturate(max(lineV * startF, (washV + speck) * startW)) * wk * clearOver;
                         float halfL = 0.58 + back * 0.06;
-                        float slick = (1.0 - smoothstep(halfL - 0.6, halfL + 0.3, abs(i.w.x - cxr))) * smoothstep(2.0, 6.0, back) * exp(-back / 12.0) * wk;
+                        float slick = (1.0 - smoothstep(halfL - 0.6, halfL + 0.3, abs(i.w.x - cxr) * kr)) * smoothstep(2.0, 6.0, back) * exp(-back / 12.0) * wk;
                         col = lerp(col, col * float3(0.82, 0.88, 0.90), slick * 0.08);   // barely: stronger, it ran back as a dark road between the dashes
                         col = lerp(col, float3(0.95, 0.975, 1.0) * lerp(0.80, 1.0, saturate(_Light)), rf * 0.92);
                         foam = max(foam, rf);

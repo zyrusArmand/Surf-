@@ -47,7 +47,7 @@ public class Fx : MonoBehaviour
     const int PuffMax = 300, PuffMaxFast = 130, DropMax = 1600, DropMaxFast = 700, MistMax = 640, MistMaxFast = 280, LaceMax = 500, LaceMaxFast = 260;
     // the drag of the air on a drop and on mist, toward the air's own drift (the run's speed, back
     // past him); the same numbers go to the systems' drag and to the push that stands in for the wind
-    const float DropDrag = 0.9f, MistDrag = 2.4f;
+    const float DropDrag = 0.9f, MistDrag = 1.4f;   // the mist flies and falls back as water does (at 2.4 it stopped dead and hung as smoke)
     // What a carve throws is drawn by the sea itself now: the V of foam along both rails (Surf/Ocean).
     // Every particle a carve used to add on top of it is off -- the whitewater puffs and the lace
     // patches lay on the water as round blobs, the spray curtain's drops read as streaks of sparks,
@@ -435,8 +435,8 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (2.6f * Random.value) + new Vector3(0f, 0.05f + 0.15f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.25f),
-                    startSize = (0.6f + 0.6f * Random.value) * (0.7f + 0.5f * m),
-                    startLifetime = 0.4f + 0.3f * Random.value,
+                    startSize = (0.45f + 0.4f * Random.value) * (0.7f + 0.5f * m),
+                    startLifetime = 0.3f + 0.2f * Random.value,
                     startColor = new Color(1f, 1f, 1f, 0.24f * (0.85f + 0.3f * Random.value))
                 }, 1);
             }
@@ -550,12 +550,12 @@ public class Fx : MonoBehaviour
         var go = new GameObject("CarveMist"); go.transform.SetParent(transform, false);
         var ps = go.AddComponent<ParticleSystem>();
         var main = ps.main; main.startSpeed = 0f; main.maxParticles = MistMax; main.playOnAwake = false;
-        main.simulationSpace = ParticleSystemSimulationSpace.World; main.gravityModifier = 0.35f;   // the sheet arcs and falls back, as thrown water does
+        main.simulationSpace = ParticleSystemSimulationSpace.World; main.gravityModifier = 0.8f;   // the sheet arcs and falls back, as thrown water does (lighter, it drifted like steam)
         var em = ps.emission; em.enabled = false;
         var sh = ps.shape; sh.enabled = false;
         AirDrag(ps, MistDrag);
         var sz = ps.sizeOverLifetime; sz.enabled = true;
-        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.5f), new Keyframe(1, 1.4f)));   // a thrown sheet opens out as it flies
+        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.55f), new Keyframe(1, 1.1f)));   // opening out only a little: swelling, each puff became a cloud
         var col = ps.colorOverLifetime; col.enabled = true;
         var g = new Gradient();
         g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
