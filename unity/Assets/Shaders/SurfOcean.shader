@@ -76,7 +76,7 @@ Shader "Surf/Ocean"
             CBUFFER_START(UnityPerMaterial)
             float4 _Deep, _Shallow, _SkyLo, _SkyHi, _Glow, _SunDir;
             float _Light, _Amp, _Peak, _Dist, _SX, _T, _WakeX, _WakeZ, _WakeA, _Lift, _Shore, _ShoreW, _Calm, _SwA, _SwX, _SwS, _WhX, _WhZ, _WhA, _FallW, _FallZF, _FallT, _FallLane;
-            float4 _HullS, _HullC; float4x4 _HullW2L;      // _HullC: the plan's centre (x, z) and the rocker (how far the underside rises to the ends), in the board's frame
+            float4 _HullS, _HullC; float4x4 _HullW2L; float _HullTail;   // _HullTail: which end of the board (local z sign) is the tail      // _HullC: the plan's centre (x, z) and the rocker (how far the underside rises to the ends), in the board's frame
             float _BtX, _BtZ, _BtSn, _BtCs, _BtA;           // the tow boat's stern, heading and how hard it is making way (Boat.cs)
             float _SkiX, _SkiZ, _SkiA;                      // the jet ski's wake: lateral centre, centre in field z, height (JetSki.cs)
             float4 _CloudShade;                             // the cloud layer's shadows: drift offset (xy), strength, scale per foot (DayCycle.cs)
@@ -642,6 +642,30 @@ Shader "Surf/Ocean"
                         col = lerp(col, col * float3(0.82, 0.88, 0.90), slick * 0.08);   // barely: stronger, it ran back as a dark road between the dashes
                         col = lerp(col, float3(0.95, 0.975, 1.0) * lerp(0.80, 1.0, saturate(_Light)), rf * 0.92);
                         foam = max(foam, rf);
+                    }
+                }
+                // ---- where the sea meets the board ----
+                // Real water never stops at a rail in a clean line: it piles against the rail in the water
+                // and boils white along it, thickest toward the tail. A soft, broken band just outside the
+                // board's outline, only where the water stands up at the rail's underside (the rail the
+                // board leans onto, not one lifted clear of the sea).
+                if (_HullS.w > 0.5)
+                {
+                    float3 lq = mul(_HullW2L, float4(i.w, 1.0)).xyz; lq.xz -= _HullC.xy;
+                    float fzQ = abs(lq.z) / max(0.01, _HullS.y), fzC = saturate(fzQ);
+                    float halfQ = _HullS.x * sqrt(saturate(1.0 - fzC * fzC * fzC * fzC));
+                    float dQ = max(abs(lq.x) - halfQ, (fzQ - 1.0) * _HullS.y);     // feet out from the outline
+                    if (dQ > -0.15 && dQ < 1.3)
+                    {
+                        float under = _HullS.z + _HullC.z * fzC * fzC;               // the underside here
+                        float wet = smoothstep(-0.30, 0.02, lq.y - under);
+                        float tailW = 0.35 + 0.65 * smoothstep(-0.3, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
+                        float2 qn = float2(i.w.x, i.w.z - _Run);
+                        float n1 = fbm(qn * 5.0 + float2(0.0, _T * 0.8)), n2 = fbm(qn * 13.0 + 2.3);
+                        float band = exp(-max(dQ, 0.0) / (0.22 + 0.28 * tailW)) * smoothstep(-0.15, 0.03, dQ);
+                        float boil = band * wet * tailW * smoothstep(0.28, 0.68, n1 * 0.65 + n2 * 0.35 + 0.15 * band);
+                        col = lerp(col, float3(0.95, 0.975, 1.0) * lerp(0.80, 1.0, saturate(_Light)), saturate(boil) * 0.85);
+                        foam = max(foam, boil);
                     }
                 }
                 // the set wave's face: a darker band low on the wall, green light through it, foam

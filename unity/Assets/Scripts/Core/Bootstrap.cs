@@ -797,6 +797,7 @@ public class Bootstrap : MonoBehaviour
             // the plan about its own centre: the board's pivot is not always in the middle of it
             float hw = (hullMax.x - hullMin.x) * 0.5f, hl = (hullMax.z - hullMin.z) * 0.5f;
             ocean.material.SetMatrix("_HullW2L", bt.worldToLocalMatrix);
+            ocean.material.SetFloat("_HullTail", TailZ);
             ocean.material.SetVector("_HullS", new Vector4(hw * 0.96f, hl * 0.97f, hullMin.y, 1f));
             ocean.material.SetVector("_HullC", new Vector4((hullMin.x + hullMax.x) * 0.5f, (hullMin.z + hullMax.z) * 0.5f, hullRise, hullThick));
         }

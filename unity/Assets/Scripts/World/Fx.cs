@@ -423,7 +423,7 @@ public class Fx : MonoBehaviour
         // whatever their number: worked out in a browser test bed of this same fan, against footage.
         if (carveMist != null)
         {
-            sprayAcc += dt * rate * 300f * m;
+            sprayAcc += dt * rate * 420f * m;
             while (sprayAcc >= 1f)
             {
                 sprayAcc -= 1f;
@@ -435,9 +435,9 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (2.6f * Random.value) + new Vector3(0f, 0.05f + 0.15f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.25f),
-                    startSize = (0.4f + 0.4f * Random.value) * (0.7f + 0.5f * m),
-                    startLifetime = 0.35f + 0.25f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.25f * (0.7f + 0.6f * Random.value))
+                    startSize = (0.6f + 0.6f * Random.value) * (0.7f + 0.5f * m),
+                    startLifetime = 0.4f + 0.3f * Random.value,
+                    startColor = new Color(1f, 1f, 1f, 0.32f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
             // and its white root: the dense mass the rail throws first, low and close to the tail,
@@ -453,16 +453,16 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (1.4f * Random.value) + new Vector3(0f, 0.1f + 0.2f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.08f),
-                    startSize = (0.6f + 0.6f * Random.value) * (0.7f + 0.5f * m),
+                    startSize = (0.7f + 0.7f * Random.value) * (0.7f + 0.5f * m),
                     startLifetime = 0.3f + 0.25f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.4f * (0.7f + 0.6f * Random.value))
+                    startColor = new Color(1f, 1f, 1f, 0.5f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
         }
         if (carve != null)
         {
             // the fan in the footage is drops: a dense sheet of them, white, its edge ragged
-            dotAcc += dt * rate * 650f * m;
+            dotAcc += dt * rate * 200f * m;
             while (dotAcc >= 1f)
             {
                 dotAcc -= 1f;
@@ -473,9 +473,9 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (2.0f * Random.value) + new Vector3(0f, 0.1f + 0.3f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.3f),
-                    startSize = 0.05f + 0.06f * Random.value,        // big enough to read as drops on a phone, not specks
-                    startLifetime = 0.55f + 0.4f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.5f + 0.35f * Random.value)
+                    startSize = 0.05f + 0.05f * Random.value,
+                    startLifetime = 0.5f + 0.35f * Random.value,
+                    startColor = new Color(1f, 1f, 1f, 0.3f + 0.25f * Random.value)
                 }, 1);
             }
         }
@@ -555,7 +555,7 @@ public class Fx : MonoBehaviour
         var sh = ps.shape; sh.enabled = false;
         AirDrag(ps, MistDrag);
         var sz = ps.sizeOverLifetime; sz.enabled = true;
-        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.55f), new Keyframe(1, 1.0f)));
+        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.5f), new Keyframe(1, 1.4f)));   // a thrown sheet opens out as it flies
         var col = ps.colorOverLifetime; col.enabled = true;
         var g = new Gradient();
         g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
