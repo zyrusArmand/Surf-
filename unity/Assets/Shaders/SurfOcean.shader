@@ -411,21 +411,33 @@ Shader "Surf/Ocean"
                 // crest out of the whole outline; between them the water still showed through the
                 // deck. Any bit of sea inside the board's plan and above its bottom is simply not
                 // drawn: the board itself is what is seen there, as it would be.
-                if (_HullS.w > 0.5)
+                if (_HullS.w > 0.5 && _HullW2L[1][1] > 0.3)
                 {
                     float3 hq = mul(_HullW2L, float4(i.w, 1.0)).xyz; hq.xz -= _HullC.xy;
-                    float qz = abs(hq.z) / max(0.01, _HullS.y * 0.94);
-                    float qw = _HullS.x * 0.92 * sqrt(saturate(1.0 - qz * qz * qz * qz));
-                    // only at the DECK: the rails may sit in the water with a real waterline round them,
-                    // which the depth test draws; what never shows is water lying across the deck. The
-                    // underside rises toward nose and tail with the rocker (_HullC.z), and the deck is the
-                    // board's own thickness (_HullC.w) above it
-                    // and only with the board lying flat: tipped up in a flip or a bad landing its plan
-                    // stands on edge and the cut sliced a wedge out of the sea down to the sky
-                    // (held to within a few inches over the deck: steeply leaning, the slab "above the deck" reaches
-                    // out sideways over open sea, and cut unbounded it sliced the sea open to the sky)
-                    float qd = _HullS.z + _HullC.z * qz * qz + _HullC.w * 0.8;
-                    if (_HullW2L[1][1] > 0.3 && qz < 1.0 && abs(hq.x) < qw && hq.y > qd && hq.y < qd + 0.6) discard;
+                    // Only water lying ON the deck goes: water straight above the deck, a few inches deep,
+                    // with the deck itself right behind it as the lens sees it. Asked as "above the deck
+                    // along the board's own up", a leaning board's zone reached out sideways over the open
+                    // sea, and a board-shaped patch of sea beside it was cut away down to the sky -- the
+                    // pale peach "plate" lying flat beside a carving board.
+                    float qz0 = saturate(abs(hq.z) / max(0.01, _HullS.y));
+                    float qd = _HullS.z + _HullC.z * qz0 * qz0 + _HullC.w * 0.8;
+                    float upQ = _HullW2L[1][1];
+                    float dropQ = (hq.y - qd) / upQ;                        // feet straight down to the deck
+                    if (dropQ > 0.0 && dropQ < 0.5)
+                    {
+                        float3 lt = hq - dropQ * float3(_HullW2L[0][1], _HullW2L[1][1], _HullW2L[2][1]);
+                        float tz = abs(lt.z) / max(0.01, _HullS.y * 0.94);
+                        bool over = tz < 1.0 && abs(lt.x) < _HullS.x * 0.92 * sqrt(saturate(1.0 - tz * tz * tz * tz));
+                        float3 dl = mul((float3x3)_HullW2L, normalize(i.w - _WorldSpaceCameraPos));
+                        bool behind = false;
+                        if (dl.y < -1e-3)
+                        {
+                            float3 hh = hq + dl * ((qd - hq.y) / dl.y);           // where the lens's line meets the deck
+                            float hz = abs(hh.z) / max(0.01, _HullS.y * 0.94);
+                            behind = hz < 1.0 && abs(hh.x) < _HullS.x * 0.92 * sqrt(saturate(1.0 - hz * hz * hz * hz));
+                        }
+                        if (over && behind) discard;
+                    }
                 }
                 float3 N = normalize(i.n);
                 // ---- the short waves the mesh could not carry, per pixel ----
