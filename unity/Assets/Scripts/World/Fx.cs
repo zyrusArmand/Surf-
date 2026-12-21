@@ -423,7 +423,7 @@ public class Fx : MonoBehaviour
         // whatever their number: worked out in a browser test bed of this same fan, against footage.
         if (carveMist != null)
         {
-            sprayAcc += dt * rate * 600f * m;
+            sprayAcc += dt * rate * 300f * m;
             while (sprayAcc >= 1f)
             {
                 sprayAcc -= 1f;
@@ -435,9 +435,9 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (2.6f * Random.value) + new Vector3(0f, 0.05f + 0.15f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.25f),
-                    startSize = (0.5f + 0.7f * Random.value) * (0.7f + 0.5f * m),
-                    startLifetime = 0.45f + 0.4f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.22f * (0.7f + 0.6f * Random.value))
+                    startSize = (0.4f + 0.4f * Random.value) * (0.7f + 0.5f * m),
+                    startLifetime = 0.35f + 0.25f * Random.value,
+                    startColor = new Color(1f, 1f, 1f, 0.25f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
             // and its white root: the dense mass the rail throws first, low and close to the tail,
@@ -461,20 +461,21 @@ public class Fx : MonoBehaviour
         }
         if (carve != null)
         {
-            dotAcc += dt * rate * 220f * m;
+            // the fan in the footage is drops: a dense sheet of them, white, its edge ragged
+            dotAcc += dt * rate * 650f * m;
             while (dotAcc >= 1f)
             {
                 dotAcc -= 1f;
                 // thrown off the outside of the mass, faster and further than it goes
-                float fan = Random.value;
-                float spd = (8f + 12f * Random.value) * reach;
+                float fan = Mathf.Clamp01(0.5f + (Random.value + Random.value - 1f) * 0.7f);
+                float spd = (6f + 14f * Mathf.Sqrt(Random.value)) * reach;
                 carve.Emit(new ParticleSystem.EmitParams
                 {
                     position = tail + fwd * (2.0f * Random.value) + new Vector3(0f, 0.1f + 0.3f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.3f),
-                    startSize = 0.042f + 0.049f * Random.value,        // big enough to read as drops on a phone, not specks
-                    startLifetime = 0.5f + 0.4f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.35f + 0.3f * Random.value)
+                    startSize = 0.05f + 0.06f * Random.value,        // big enough to read as drops on a phone, not specks
+                    startLifetime = 0.55f + 0.4f * Random.value,
+                    startColor = new Color(1f, 1f, 1f, 0.5f + 0.35f * Random.value)
                 }, 1);
             }
         }
@@ -554,7 +555,7 @@ public class Fx : MonoBehaviour
         var sh = ps.shape; sh.enabled = false;
         AirDrag(ps, MistDrag);
         var sz = ps.sizeOverLifetime; sz.enabled = true;
-        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.5f), new Keyframe(1, 1.35f)));
+        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.55f), new Keyframe(1, 1.0f)));
         var col = ps.colorOverLifetime; col.enabled = true;
         var g = new Gradient();
         g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
@@ -593,11 +594,11 @@ public class Fx : MonoBehaviour
             }
             drop = hz * (1.1f * sky) + glow * (1.2f * back);
             // spray reads WHITE in the footage, warmed a little by the light; all sky it came out peach
-            drop = Color.Lerp(new Color(0.93f, 0.95f, 0.97f) * (0.55f + 0.45f * sky), drop, 0.25f);
+            drop = Color.Lerp(new Color(0.93f, 0.95f, 0.97f) * (0.75f + 0.25f * sky), drop, 0.25f);
             // never past white: brighter, and the bloom made sparks of them
             float dm = Mathf.Max(drop.r, Mathf.Max(drop.g, drop.b)); if (dm > 1.0f) drop /= dm;
             haze = hz * (0.95f * (0.6f + 0.4f * day.daylight)) + glow * (1.4f * back);   // mist sees the whole sky, never as dim as the drops
-            haze = Color.Lerp(new Color(0.94f, 0.96f, 0.98f) * (0.6f + 0.4f * day.daylight), haze, 0.25f);
+            haze = Color.Lerp(new Color(0.94f, 0.96f, 0.98f) * (0.78f + 0.22f * day.daylight), haze, 0.25f);   // white: at dusk it came out a grey fog
             hazeA = Mathf.Min(1f, 0.7f + 0.5f * back);
         }
         Color glint = (drop * 2.6f).gamma;      // past white: the bloom picks them out as glints

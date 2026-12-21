@@ -631,7 +631,7 @@ Shader "Surf/Ocean"
                         float lineV = 0.5 * lineF * brk * exp(-back / 5.0);    // gone within a board length or two: further back, on dark water, they read as road markings
                         // the turn's wash: streaky, gentler and shorter -- with its hard inner edge and blotchy
                         // breakup it read as a bright bar with camouflage beside it whenever he carved
-                        float washV = 0.85 * washF * smoothstep(0.32, 0.72, nF * 0.6 + nB * 0.25 + nC * 0.15) * exp(-back / 16.0);
+                        float washV = 0.6 * washF * smoothstep(0.40, 0.80, nF * 0.6 + nB * 0.25 + nC * 0.15) * exp(-back / 14.0);   // brighter and smoother it was a solid white bar
                         float speck = smoothstep(0.82, 0.92, nB) * washF * exp(-back / 10.0) * 0.4;
                         // in a carve the outside rail is buried from the middle of the board back, and the
                         // water it shoves aside boils white all along it, not only off the tail
