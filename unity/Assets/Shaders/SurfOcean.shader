@@ -149,39 +149,6 @@ Shader "Surf/Ocean"
             // the editor's diagnostic shots (SurfShots) switch one thing off at a time: 1 the rails' foam, wash
             // and slick, 2 the wake's ridges and trough, 3 the reflection. Always 0 in the game.
             float _SurfDebug;
-            // The water a leaning board shoves aside: carving, the rail that is down drives into the sea
-            // and the water heaps up against it in a swell that runs over that rail, deepest toward the
-            // tail. Only on the low side and only as he leans; 0 riding flat. In feet, on the sea's height.
-            // how much of that swell stands here, 0..1 (its shape across and along the board, without its falloff outward)
-            float leanLow(float3 w, out float d)
-            {
-                d = 9.0;
-                if (_HullS.w < 0.5) return 0.0;
-                float3 r0 = float3(_HullW2L[0][0], _HullW2L[0][1], _HullW2L[0][2]);   // the board's across, in the world
-                float lean = abs(r0.y) / max(1e-4, length(r0));                        // sine of how far it leans
-                float k = smoothstep(0.12, 0.50, lean);
-                if (k < 0.001) return 0.0;
-                float3 lq = mul(_HullW2L, float4(w, 1.0)).xyz; lq.xz -= _HullC.xy;
-                float low = smoothstep(-0.15, 0.35, -sign(r0.y) * lq.x / max(0.01, _HullS.x));   // the down rail's side
-                float fzQ = abs(lq.z) / max(0.01, _HullS.y), fzC = saturate(fzQ);
-                float halfQ = _HullS.x * sqrt(saturate(1.0 - fzC * fzC * fzC * fzC));
-                d = abs(lq.x) - halfQ;
-                // all along the down rail, nose to tail (weighted to the nose, its underside showed)
-                float tailW = 0.7 + 0.3 * smoothstep(-0.4, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
-                // and ending with the board: carried past the nose and tail, its edge where the low side
-                // meets the high one ran on out of each end as a straight hard line across the sea
-                float endF = 1.0 - smoothstep(0.88, 1.06, fzQ);
-                // heaped against the rail from outside it, not under the board: rising from its middle,
-                // the water ran across the deck and drew its line down the board's centre
-                float outF = smoothstep(-0.30, 0.05, d);
-                return k * low * tailW * endF * outF;
-            }
-            float bulgeH(float3 w)
-            {
-                float d; float s = leanLow(w, d);
-                return s * 0.6 * exp(-max(d, 0.0) / 1.1);    // up to 7 inches, spreading a foot and more (at 5 inches it hardly showed)
-            }
-
             float wakeCx(float dz)
             {
                 float u = clamp(dz / 5.0, 0.0, 6.999); int i0 = (int)u;      // samples 5 ft apart (Bootstrap)
@@ -327,7 +294,6 @@ Shader "Surf/Ocean"
                 float st = saturate((_Shore - wp.z) / _ShoreW); st = st * st * (3.0 - 2.0 * st);
                 h *= st; dhx *= st; dhz *= st;
                 wp.y = h + _Lift;
-                wp.y += bulgeH(wp);     // the swell against a carving board's down rail (in its shape, not its colour)
                 // ---- the board is a solid thing on the water: no crest comes up through the hull ----
                 // Inside the board's own outline (a rounded plan, narrowing to nose and tail) the
                 // surface is held just under its bottom, eased in over the last few inches of rail
@@ -444,13 +410,6 @@ Shader "Surf/Ocean"
                     float gx = (wakeH(pw + float2(we, 0)) - wakeH(pw - float2(we, 0))) / (2.0 * we);
                     float gz = (wakeH(pw + float2(0, we)) - wakeH(pw - float2(0, we))) / (2.0 * we);
                     N = normalize(N + float3(-gx, 0.0, -gz));
-                }
-                if (_HullS.w > 0.5)
-                {
-                    const float be = 0.08;
-                    float bx = bulgeH(i.w + float3(be, 0, 0)) - bulgeH(i.w - float3(be, 0, 0));
-                    float bz = bulgeH(i.w + float3(0, 0, be)) - bulgeH(i.w - float3(0, 0, be));
-                    N = normalize(N + float3(-bx, 0.0, -bz) / (2.0 * be));
                 }
                 // churned water: along the rails and behind the tail the sea is broken into small choppy,
                 // tumbling facets rather than left glassy and flat, pinned to the water and carried back
@@ -736,10 +695,9 @@ Shader "Surf/Ocean"
                         foam = max(foam, rf);
                     }
                 }
-                // (no band of white water drawn round the board's outline: hugging it with a hard inner
-                // edge, lit cream by a low sun, it read as a flat plate under the board, wider than the
-                // board itself. The water the board shoves aside is the swell against its down rail,
-                // in the sea's own shape and light.)
+                // (no band of white water drawn round the board's outline, and no smooth swell heaped
+                // against its down rail: either one, smooth and lit by a low sun, read as a flat pale
+                // plate lying under the board, wider than the board itself)
                 // the set wave's face: a darker band low on the wall, green light through it, foam
                 // along the crest, and the sections behind the break collapsed to whitewater
                 if (_SwA > 0.0015)
