@@ -173,13 +173,13 @@ Shader "Surf/Ocean"
                 float endF = 1.0 - smoothstep(0.88, 1.06, fzQ);
                 // heaped against the rail from outside it, not under the board: rising from its middle,
                 // the water ran across the deck and drew its line down the board's centre
-                float outF = smoothstep(-0.30, 0.05, d);
+                float outF = smoothstep(0.0, 0.25, d);     // from the rail outward: reaching inside it, it flooded the deck's low half
                 return k * low * tailW * endF * outF;
             }
             float bulgeH(float3 w)
             {
                 float d; float s = leanLow(w, d);
-                return s * 0.6 * exp(-max(d, 0.0) / 1.1);    // up to 7 inches, spreading a foot and more (at 5 inches it hardly showed)
+                return s * 0.5 * exp(-max(d, 0.0) / 1.1);    // up to 6 inches, spreading a foot and more
             }
 
             float wakeCx(float dz)
@@ -338,14 +338,14 @@ Shader "Surf/Ocean"
                     float upY = _HullW2L[1][1];                       // how a world rise moves along the board's own up
                     // only while the board is the right way up: upside down in a flip the sign of upY
                     // turned the push into a pull and drew the sea up after it in a spike
-                    if (upY > 0.5)
+                    if (upY > 0.3)
                     {
                         // held down only to just under the deck, not to the underside: held to the underside,
                         // the vertices under the board were pulled down and the ones a grid step outside it
                         // were not, so the sea sloped away all round it and the whole hull stood out of it
                         float fz0 = saturate(abs(lp.z) / max(0.01, _HullS.y));
                         float floor0 = _HullS.z + _HullC.z * fz0 * fz0 + max(0.10, 0.6 * _HullC.w);
-                        float drop = (lp.y - floor0) / upY;       // how far down this water must go to clear the deck
+                        float drop = min((lp.y - floor0) / upY, 1.0);   // how far down this water must go to clear the deck
                         if (drop > 0.0)
                         {
                             // Inside the outline or not is asked where the water would meet the deck,
@@ -411,7 +411,10 @@ Shader "Surf/Ocean"
                     // board's own thickness (_HullC.w) above it
                     // and only with the board lying flat: tipped up in a flip or a bad landing its plan
                     // stands on edge and the cut sliced a wedge out of the sea down to the sky
-                    if (_HullW2L[1][1] > 0.5 && qz < 1.0 && abs(hq.x) < qw && hq.y > _HullS.z + _HullC.z * qz * qz + _HullC.w * 0.8) discard;
+                    // (held to within a few inches over the deck: steeply leaning, the slab "above the deck" reaches
+                    // out sideways over open sea, and cut unbounded it sliced the sea open to the sky)
+                    float qd = _HullS.z + _HullC.z * qz * qz + _HullC.w * 0.8;
+                    if (_HullW2L[1][1] > 0.3 && qz < 1.0 && abs(hq.x) < qw && hq.y > qd && hq.y < qd + 0.6) discard;
                 }
                 float3 N = normalize(i.n);
                 // ---- the short waves the mesh could not carry, per pixel ----
@@ -466,6 +469,10 @@ Shader "Surf/Ocean"
                     float wdt = 1.0 + 0.16 * max(dzc, 0.0) + 0.6 * abs(_WakeC);
                     float alongC = smoothstep(-5.5, -1.0, dzc) * (0.45 + 0.55 * smoothstep(-1.5, 0.5, dzc)) * exp(-max(dzc, 0.0) / 16.0);
                     float chopK = alongC * (1.0 - smoothstep(wdt * 0.55, wdt * 1.35, axc)) * saturate(_WakeA * 2.6);
+                    // and over the swell a carving rail heaps up: smooth, it mirrored the low sun as one
+                    // flat orange slab along the rail, like a plate under the board
+                    float dSw; float sw = leanLow(i.w, dSw) * exp(-max(dSw, 0.0) / 1.1);
+                    chopK = max(chopK, sw * 1.4);
                     if (chopK > 0.01)
                     {
                         float2 qc = float2(i.w.x, i.w.z - _Run) * 2.4 + float2(0.0, _T * 0.7);

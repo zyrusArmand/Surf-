@@ -802,7 +802,7 @@ public class Bootstrap : MonoBehaviour
         // deck for those frames, so it counts only once he is really up off the water)
         bool dry = hullOk && boardGo != null && boardGo.activeInHierarchy && !beach.Showing && rider.running && !rider.Submerged
                    && !(rider.airborne && rider.py > rider.waterY + 0.6f)
-                   && Vector3.Dot(boardGo.transform.up, Vector3.up) > 0.6f
+                   && Vector3.Dot(boardGo.transform.up, Vector3.up) > 0.3f      // up to a steep carve's lean (at 0.6 a hard carve let the sea across the deck)
                    && !setWave.tubeRide && !(island != null && island.Ashore);
         if (dry)
         {
