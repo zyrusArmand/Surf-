@@ -596,11 +596,6 @@ Shader "Surf/Ocean"
                     // bottom of the picture (it is mirrored about its own height now), and fading there
                     // drew a straight line across the sea behind the board; clamped, it just continues
                     float inside = smoothstep(0.0, 0.04, ruv.x) * smoothstep(1.0, 0.96, ruv.x);
-                    // and none round the board itself: the water there is shoved about and broken, and
-                    // the mirror, looked up on the mean level, laid the board's own pale underside out
-                    // flat on the sea beside it in its exact outline, like a second board under it
-                    float rdQ, rOver, rFz; float3 rLq; hullAt(i.w, rdQ, rOver, rFz, rLq);
-                    inside *= smoothstep(0.6, 3.0, rdQ);
                     // a choppy sea breaks a reflection up and draws it out down the water: bent by the
                     // ripple in the picture itself (more up and down than across), softened from the
                     // picture's mips, and gathered from three taps down the line
