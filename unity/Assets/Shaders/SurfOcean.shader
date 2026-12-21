@@ -311,7 +311,12 @@ Shader "Surf/Ocean"
                     float inside = (1.0 - smoothstep(halfW - 0.12, halfW + 0.10, abs(lp.x))) * (1.0 - smoothstep(0.97, 1.04, fzR));
                     inside *= step(0.0001, halfW + 0.10 - abs(lp.x)) * step(fzR, 1.04);
                     float upY = _HullW2L[1][1];                       // how a world rise moves along the board's own up
-                    float floor0 = _HullS.z + _HullC.z * fz * fz + 0.10;      // just above the underside: the rails still sit IN the water, the deck stays out of it
+                    // held down only to just under the deck, not to the underside: held to the underside,
+                    // the vertices under the board were pulled down and the ones a grid step outside it
+                    // were not, so the sea sloped away all round it and the whole hull and rails stood
+                    // out of the water. Now the sea meets the hull where it really is, and the board's
+                    // own sides hide below it, as a board's do.
+                    float floor0 = _HullS.z + _HullC.z * fz * fz + max(0.10, 0.6 * _HullC.w);
                     // only while the board is the right way up: upside down in a flip the sign of upY
                     // turned the push into a pull and drew the sea up after it in a spike
                     if (inside > 0.001 && lp.y > floor0 && upY > 0.5)
@@ -663,7 +668,9 @@ Shader "Surf/Ocean"
                         float2 qn = float2(i.w.x, i.w.z - _Run);
                         float n1 = fbm(qn * 5.0 + float2(0.0, _T * 0.8)), n2 = fbm(qn * 13.0 + 2.3);
                         float band = exp(-max(dQ, 0.0) / (0.22 + 0.28 * tailW)) * smoothstep(-0.15, 0.03, dQ);
-                        float boil = band * wet * tailW * smoothstep(0.28, 0.68, n1 * 0.65 + n2 * 0.35 + 0.15 * band);
+                        // solid white against the rail, breaking up only at its outer edge (broken all
+                        // through, it read as fragments)
+                        float boil = band * wet * tailW * smoothstep(0.20, 0.60, n1 * 0.65 + n2 * 0.35 + 0.45 * band);
                         col = lerp(col, float3(0.95, 0.975, 1.0) * lerp(0.80, 1.0, saturate(_Light)), saturate(boil) * 0.85);
                         foam = max(foam, boil);
                     }

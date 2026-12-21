@@ -423,7 +423,7 @@ public class Fx : MonoBehaviour
         // whatever their number: worked out in a browser test bed of this same fan, against footage.
         if (carveMist != null)
         {
-            sprayAcc += dt * rate * 420f * m;
+            sprayAcc += dt * rate * 700f * m;
             while (sprayAcc >= 1f)
             {
                 sprayAcc -= 1f;
@@ -437,7 +437,7 @@ public class Fx : MonoBehaviour
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.25f),
                     startSize = (0.6f + 0.6f * Random.value) * (0.7f + 0.5f * m),
                     startLifetime = 0.4f + 0.3f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.32f * (0.7f + 0.6f * Random.value))
+                    startColor = new Color(1f, 1f, 1f, 0.24f * (0.85f + 0.3f * Random.value))
                 }, 1);
             }
             // and its white root: the dense mass the rail throws first, low and close to the tail,
