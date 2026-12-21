@@ -449,9 +449,9 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (1.4f * Random.value) + new Vector3(0f, 0.1f + 0.2f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.08f),
-                    startSize = (0.4f + 0.5f * Random.value) * (0.7f + 0.5f * m),
+                    startSize = (0.3f + 0.35f * Random.value) * (0.7f + 0.5f * m),
                     startLifetime = 0.25f + 0.2f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.14f * (0.7f + 0.6f * Random.value))
+                    startColor = new Color(1f, 1f, 1f, 0.12f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
         }
@@ -550,15 +550,17 @@ public class Fx : MonoBehaviour
         var sh = ps.shape; sh.enabled = false;
         AirDrag(ps, MistDrag);
         var sz = ps.sizeOverLifetime; sz.enabled = true;
-        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.45f), new Keyframe(1, 1.8f)));
+        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.5f), new Keyframe(1, 1.35f)));
         var col = ps.colorOverLifetime; col.enabled = true;
         var g = new Gradient();
         g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
                   new[] { new GradientAlphaKey(0f, 0), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.45f, 0.5f), new GradientAlphaKey(0f, 1) });
         col.color = g;
         var r = go.GetComponent<ParticleSystemRenderer>();
-        // drawn out along its flight: a spray curtain, not round puffs (a slow splash mist barely stretches)
-        r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.2f; r.lengthScale = 1f;
+        // soft round puffs facing the lens, many and faint, so the sheet is white where they overlap.
+        // Drawn out along their flight (a stretched billboard) each became a pointed comet, and lit
+        // by a low sun a hard orange shard beside him in every carve.
+        r.renderMode = ParticleSystemRenderMode.Billboard;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         var m = Bootstrap.SoftParticles(Bootstrap.DropTex());
         if (m != null) { Soften(m, 0.8f); NearFade(m, 4f, 12f); r.material = m; }
@@ -585,11 +587,11 @@ public class Fx : MonoBehaviour
             }
             drop = hz * (1.1f * sky) + glow * (1.2f * back);
             // spray reads WHITE in the footage, warmed a little by the light; all sky it came out peach
-            drop = Color.Lerp(new Color(0.93f, 0.95f, 0.97f) * (0.55f + 0.45f * sky), drop, 0.4f);
+            drop = Color.Lerp(new Color(0.93f, 0.95f, 0.97f) * (0.55f + 0.45f * sky), drop, 0.25f);
             // never past white: brighter, and the bloom made sparks of them
             float dm = Mathf.Max(drop.r, Mathf.Max(drop.g, drop.b)); if (dm > 1.0f) drop /= dm;
             haze = hz * (0.95f * (0.6f + 0.4f * day.daylight)) + glow * (1.4f * back);   // mist sees the whole sky, never as dim as the drops
-            haze = Color.Lerp(new Color(0.94f, 0.96f, 0.98f) * (0.6f + 0.4f * day.daylight), haze, 0.4f);
+            haze = Color.Lerp(new Color(0.94f, 0.96f, 0.98f) * (0.6f + 0.4f * day.daylight), haze, 0.25f);
             hazeA = Mathf.Min(1f, 0.7f + 0.5f * back);
         }
         Color glint = (drop * 2.6f).gamma;      // past white: the bloom picks them out as glints

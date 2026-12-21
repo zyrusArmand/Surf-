@@ -164,7 +164,9 @@ Shader "Surf/Ocean"
                 // settling over 8 ft rather than 18: left standing that long, a low sun glinted along both
                 // crests all the way down the screen and drew two dashed lines like road markings
                 float ridge = exp(-da * da / wide) * smoothstep(-1.6, -0.2, dz) * exp(-max(dz, 0.0) / 8.0)
-                            * (1.0 + 0.5 * _WakeC * (sx >= 0.0 ? 1.0 : -1.0));
+                            // in a carve the water the outside rail pushes aside stands up as a bulge on that side,
+                            // and the inside one settles: riding straight both stay low
+                            * (1.0 + 2.2 * saturate(_WakeC * (sx >= 0.0 ? 1.0 : -1.0)) - 0.5 * saturate(-_WakeC * (sx >= 0.0 ? 1.0 : -1.0)));
                 float trough = exp(-ax * ax / 0.35) * smoothstep(-0.2, 0.9, dz) * exp(-max(dz, 0.0) / 6.0);
                 return _WakeA * (0.30 * ridge - 0.22 * trough);   // lower: at noon their slopes caught the high sun as two bright streaks
             }
@@ -624,7 +626,7 @@ Shader "Surf/Ocean"
                         float lineV = 0.5 * lineF * brk * exp(-back / 5.0);    // gone within a board length or two: further back, on dark water, they read as road markings
                         // the turn's wash: streaky, gentler and shorter -- with its hard inner edge and blotchy
                         // breakup it read as a bright bar with camouflage beside it whenever he carved
-                        float washV = 0.65 * washF * smoothstep(0.38, 0.78, nF * 0.7 + nB * 0.3) * exp(-back / 14.0);
+                        float washV = 0.85 * washF * smoothstep(0.32, 0.72, nF * 0.6 + nB * 0.25 + nC * 0.15) * exp(-back / 16.0);
                         float speck = smoothstep(0.82, 0.92, nB) * washF * exp(-back / 10.0) * 0.4;
                         float rf = saturate(max(lineV, washV) + speck) * startF * wk;
                         float halfL = 0.58 + back * 0.06;
