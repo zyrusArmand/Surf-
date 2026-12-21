@@ -301,31 +301,33 @@ Shader "Surf/Ocean"
                 if (_HullS.w > 0.5)
                 {
                     float3 lp = mul(_HullW2L, float4(wp, 1.0)).xyz; lp.xz -= _HullC.xy;
-                    // fzR is NOT clamped: clamped at 1 it never passed the end of the board, so every bit
-                    // of sea in line with the board, ahead or behind and however far, counted as partly
-                    // inside it and had its crests cut down (small divots straight up the lane)
-                    float fzR = abs(lp.z) / max(0.01, _HullS.y), fz = saturate(fzR);
-                    float halfW = _HullS.x * sqrt(saturate(1.0 - fz * fz * fz * fz));   // not "half": that is a type in HLSL
-                    float inside = (1.0 - smoothstep(halfW - 0.12, halfW + 0.10, abs(lp.x))) * (1.0 - smoothstep(0.97, 1.04, fzR));
-                    inside *= step(0.0001, halfW + 0.10 - abs(lp.x)) * step(fzR, 1.04);
                     float upY = _HullW2L[1][1];                       // how a world rise moves along the board's own up
-                    // and only while it lies near flat: leaning into a carve, pushing the sea down "under" a
-                    // tilted hull dug a hole in the water beside it and the buried half of the board showed
-                    // through. Leaning, the down rail is meant to be under the water.
-                    float3 r0h = float3(_HullW2L[0][0], _HullW2L[0][1], _HullW2L[0][2]);
-                    inside *= 1.0 - smoothstep(0.12, 0.35, abs(r0h.y) / max(1e-4, length(r0h)));
-                    // held down only to just under the deck, not to the underside: held to the underside,
-                    // the vertices under the board were pulled down and the ones a grid step outside it
-                    // were not, so the sea sloped away all round it and the whole hull and rails stood
-                    // out of the water. Now the sea meets the hull where it really is, and the board's
-                    // own sides hide below it, as a board's do.
-                    float floor0 = _HullS.z + _HullC.z * fz * fz + max(0.10, 0.6 * _HullC.w);
                     // only while the board is the right way up: upside down in a flip the sign of upY
                     // turned the push into a pull and drew the sea up after it in a spike
-                    if (inside > 0.001 && lp.y > floor0 && upY > 0.5)
+                    if (upY > 0.5)
                     {
-                        float drop = (lp.y - floor0) / upY;
-                        wp.y -= drop * inside;
+                        // held down only to just under the deck, not to the underside: held to the underside,
+                        // the vertices under the board were pulled down and the ones a grid step outside it
+                        // were not, so the sea sloped away all round it and the whole hull stood out of it
+                        float fz0 = saturate(abs(lp.z) / max(0.01, _HullS.y));
+                        float floor0 = _HullS.z + _HullC.z * fz0 * fz0 + max(0.10, 0.6 * _HullC.w);
+                        float drop = (lp.y - floor0) / upY;       // how far down this water must go to clear the deck
+                        if (drop > 0.0)
+                        {
+                            // Inside the outline or not is asked where the water would meet the deck,
+                            // straight below it, not where it is now: on a leaning board the water beside
+                            // the down rail, standing higher than the rail, maps across into the outline,
+                            // and was pushed down into a hole beside the board that showed its buried half.
+                            // (Not pushing it down at all on a lean let the sea run through the deck.)
+                            float3 lt = lp - drop * float3(_HullW2L[0][1], _HullW2L[1][1], _HullW2L[2][1]);
+                            // fzR is NOT clamped: clamped at 1 it never passed the end of the board, so every
+                            // bit of sea in line with the board counted as partly inside it (divots up the lane)
+                            float fzR = abs(lt.z) / max(0.01, _HullS.y), fz = saturate(fzR);
+                            float halfW = _HullS.x * sqrt(saturate(1.0 - fz * fz * fz * fz));   // not "half": a type in HLSL
+                            float inside = (1.0 - smoothstep(halfW - 0.12, halfW + 0.10, abs(lt.x))) * (1.0 - smoothstep(0.97, 1.04, fzR));
+                            inside *= step(0.0001, halfW + 0.10 - abs(lt.x)) * step(fzR, 1.04);
+                            wp.y -= drop * inside;
+                        }
                     }
                 }
                 o.w = wp;
