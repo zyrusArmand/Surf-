@@ -595,7 +595,7 @@ Shader "Surf/Ocean"
                     float dzr = (i.w.z + _Dist) - (_Dist + _WakeZ);
                     float back = max(dzr, 0.0);
                     float cxr = wakeCx(dzr);
-                    if (dzr > -2.0 && dzr < 60.0 && abs(i.w.x - cxr) < 3.6 + back * 0.25)
+                    if (dzr > -4.0 && dzr < 60.0 && abs(i.w.x - cxr) < 3.6 + back * 0.25)
                     {
                         // (worked out in a browser test bed of this same code, from the chase camera's
                         // view, against reference footage: two thin crisp lines, and off the outside of
@@ -633,7 +633,10 @@ Shader "Surf/Ocean"
                         // breakup it read as a bright bar with camouflage beside it whenever he carved
                         float washV = 0.85 * washF * smoothstep(0.32, 0.72, nF * 0.6 + nB * 0.25 + nC * 0.15) * exp(-back / 16.0);
                         float speck = smoothstep(0.82, 0.92, nB) * washF * exp(-back / 10.0) * 0.4;
-                        float rf = saturate(max(lineV, washV) + speck) * startF * wk;
+                        // in a carve the outside rail is buried from the middle of the board back, and the
+                        // water it shoves aside boils white all along it, not only off the tail
+                        float startW = lerp(startF, smoothstep(-3.6, -0.8, dzr), saturate(abs(_WakeC) * 1.5));
+                        float rf = saturate(max(lineV * startF, (washV + speck) * startW)) * wk;
                         float halfL = 0.58 + back * 0.06;
                         float slick = (1.0 - smoothstep(halfL - 0.6, halfL + 0.3, abs(i.w.x - cxr))) * smoothstep(2.0, 6.0, back) * exp(-back / 12.0) * wk;
                         col = lerp(col, col * float3(0.82, 0.88, 0.90), slick * 0.08);   // barely: stronger, it ran back as a dark road between the dashes

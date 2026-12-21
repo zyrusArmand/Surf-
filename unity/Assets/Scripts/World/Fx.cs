@@ -44,7 +44,7 @@ public class Fx : MonoBehaviour
     readonly List<Vector4> puffData = new List<Vector4>();
     ParticleSystem.Particle[] pbuf;
     DayCycle day;
-    const int PuffMax = 300, PuffMaxFast = 130, DropMax = 1600, DropMaxFast = 700, MistMax = 420, MistMaxFast = 200, LaceMax = 500, LaceMaxFast = 260;
+    const int PuffMax = 300, PuffMaxFast = 130, DropMax = 1600, DropMaxFast = 700, MistMax = 640, MistMaxFast = 280, LaceMax = 500, LaceMaxFast = 260;
     // the drag of the air on a drop and on mist, toward the air's own drift (the run's speed, back
     // past him); the same numbers go to the systems' drag and to the push that stands in for the wind
     const float DropDrag = 0.9f, MistDrag = 2.4f;
@@ -411,7 +411,7 @@ public class Fx : MonoBehaviour
     {
         float flow = Flow(), sp = Mathf.InverseLerp(14f, 50f, flow);
         float power = k * (0.55f + 0.45f * sp);
-        float m = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.18f, 0.65f, power));   // a firm carve throws water, not only the hardest
+        float m = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.55f, power));   // a firm carve throws water, not only the hardest
         if (m <= 0.001f) { sprayAcc = dotAcc = 0f; return; }
         float reach = 0.5f + 0.5f * power, rate = fastFx ? 0.5f : 1f;
         Vector3 fwd = tailFwd.sqrMagnitude > 0.5f ? tailFwd.normalized : Vector3.forward * -1f;
@@ -421,19 +421,21 @@ public class Fx : MonoBehaviour
         // whatever their number: worked out in a browser test bed of this same fan, against footage.
         if (carveMist != null)
         {
-            sprayAcc += dt * rate * 420f * m;
+            sprayAcc += dt * rate * 520f * m;
             while (sprayAcc >= 1f)
             {
                 sprayAcc -= 1f;
                 float fan = Mathf.Clamp01(0.5f + (Random.value + Random.value - 1f) * 0.6f);
-                float spd = (3f + 9f * Random.value) * reach;
+                // a rail on edge throws water at near the board's own speed: a curtain several feet
+                // tall off a hard carve, not a puff at the tail
+                float spd = (5f + 11f * Random.value) * reach;
                 carveMist.Emit(new ParticleSystem.EmitParams
                 {
                     position = tail + fwd * (2.6f * Random.value) + new Vector3(0f, 0.05f + 0.15f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.25f),
-                    startSize = (0.25f + 0.4f * Random.value) * (0.7f + 0.5f * m),
-                    startLifetime = 0.35f + 0.3f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.09f * (0.7f + 0.6f * Random.value))
+                    startSize = (0.35f + 0.5f * Random.value) * (0.7f + 0.5f * m),
+                    startLifetime = 0.45f + 0.4f * Random.value,
+                    startColor = new Color(1f, 1f, 1f, 0.13f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
             // and its white root: the dense mass the rail throws first, low and close to the tail,
@@ -449,9 +451,9 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (1.4f * Random.value) + new Vector3(0f, 0.1f + 0.2f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.08f),
-                    startSize = (0.3f + 0.35f * Random.value) * (0.7f + 0.5f * m),
-                    startLifetime = 0.25f + 0.2f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.12f * (0.7f + 0.6f * Random.value))
+                    startSize = (0.45f + 0.45f * Random.value) * (0.7f + 0.5f * m),
+                    startLifetime = 0.3f + 0.25f * Random.value,
+                    startColor = new Color(1f, 1f, 1f, 0.2f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
         }
@@ -463,7 +465,7 @@ public class Fx : MonoBehaviour
                 dotAcc -= 1f;
                 // thrown off the outside of the mass, faster and further than it goes
                 float fan = Random.value;
-                float spd = (6f + 10f * Random.value) * reach;
+                float spd = (8f + 12f * Random.value) * reach;
                 carve.Emit(new ParticleSystem.EmitParams
                 {
                     position = tail + fwd * (2.0f * Random.value) + new Vector3(0f, 0.1f + 0.3f * Random.value, flow * dt * Random.value),
@@ -545,7 +547,7 @@ public class Fx : MonoBehaviour
         var go = new GameObject("CarveMist"); go.transform.SetParent(transform, false);
         var ps = go.AddComponent<ParticleSystem>();
         var main = ps.main; main.startSpeed = 0f; main.maxParticles = MistMax; main.playOnAwake = false;
-        main.simulationSpace = ParticleSystemSimulationSpace.World; main.gravityModifier = 0.12f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World; main.gravityModifier = 0.35f;   // the sheet arcs and falls back, as thrown water does
         var em = ps.emission; em.enabled = false;
         var sh = ps.shape; sh.enabled = false;
         AirDrag(ps, MistDrag);
