@@ -160,7 +160,7 @@ Shader "Surf/Ocean"
                 float sx = p.x - wakeCx(dz), ax = abs(sx);
                 float arm = 0.55 + 0.30 * max(dz, 0.0);
                 float da = ax - arm;
-                float wide = 0.30 + 0.07 * max(dz, 0.0);        // each ridge a broad swell, broadening as it travels (narrower read as a drawn line)
+                float wide = 0.60 + 0.12 * max(dz, 0.0);        // each ridge a broad swell, broadening as it travels (narrower read as a drawn line)
                 // settling over 8 ft rather than 18: left standing that long, a low sun glinted along both
                 // crests all the way down the screen and drew two dashed lines like road markings
                 float ridge = exp(-da * da / wide) * smoothstep(-1.6, -0.2, dz) * exp(-max(dz, 0.0) / 8.0)
@@ -413,6 +413,29 @@ Shader "Surf/Ocean"
                     float gz = (wakeH(pw + float2(0, we)) - wakeH(pw - float2(0, we))) / (2.0 * we);
                     N = normalize(N + float3(-gx, 0.0, -gz));
                 }
+                // churned water: along the rails and behind the tail the sea is broken into small choppy,
+                // tumbling facets rather than left glassy and flat, pinned to the water and carried back
+                // with it, the chop settling as it falls behind. Lit per pixel, so it shades and glints
+                // as disturbed water does.
+                if (_WakeA > 0.001)
+                {
+                    float2 pc = float2(i.w.x, i.w.z + _Dist);
+                    float dzc = pc.y - (_Dist + _WakeZ);
+                    float axc = abs(pc.x - wakeCx(dzc));
+                    float wdt = 1.0 + 0.16 * max(dzc, 0.0) + 0.6 * abs(_WakeC);
+                    float alongC = smoothstep(-5.5, -1.0, dzc) * (0.45 + 0.55 * smoothstep(-1.5, 0.5, dzc)) * exp(-max(dzc, 0.0) / 16.0);
+                    float chopK = alongC * (1.0 - smoothstep(wdt * 0.55, wdt * 1.35, axc)) * saturate(_WakeA * 2.6);
+                    if (chopK > 0.01)
+                    {
+                        float2 qc = float2(i.w.x, i.w.z - _Run) * 2.4 + float2(0.0, _T * 0.7);
+                        const float ce = 0.07;
+                        float c0 = fbm(qc), c1 = fbm(qc + float2(ce, 0.0)), c2 = fbm(qc + float2(0.0, ce));
+                        float2 qd = float2(i.w.x, i.w.z - _Run) * 6.0 - float2(0.0, _T * 1.1);
+                        float d0 = fbm(qd), d1 = fbm(qd + float2(ce, 0.0)), d2 = fbm(qd + float2(0.0, ce));
+                        float2 g = float2(c1 - c0, c2 - c0) / ce * 0.22 + float2(d1 - d0, d2 - d0) / ce * 0.08;
+                        N = normalize(N + float3(-g.x, 0.0, -g.y) * chopK);
+                    }
+                }
                 if (ripOn())
                 {
                     float2 pr = float2(i.w.x, i.w.z + _Dist); const float re = 0.06;
@@ -599,8 +622,10 @@ Shader "Surf/Ocean"
                     // close behind the board, with only a little lace out along the arms
                     // (the arms' own faint foam is gone: at half strength it drew two grey stripes, like ski
                     // tracks, beside the rails' foam; the arms stay as ridges, lit by their shape)
-                    float wf = along * churn * _WakeA * 1.6;
-                    foam = max(foam, wf * (0.6 + 0.4 * lace));
+                    float2 qw = float2(i.w.x, i.w.z - _Run);
+                    float mot = smoothstep(0.38, 0.72, fbm(qw * 1.6) * 0.6 + fbm(qw * 5.5 + 4.1) * 0.4);
+                    float wf = along * churn * _WakeA * 2.2;
+                    foam = max(foam, wf * mot);
                 }
                 float hdQ, hOver, hFz; float3 hLq; hullAt(i.w, hdQ, hOver, hFz, hLq);
                 float clearOver = smoothstep(-0.02, 0.10, hdQ);     // 0 over the board, 1 off it
@@ -651,7 +676,7 @@ Shader "Surf/Ocean"
                         // whole for forty feet, two solid white ski tracks down the screen)
                         float brkT = 0.40 + 0.25 * saturate(back / 14.0);
                         float brk = smoothstep(brkT, brkT + 0.22, nF * 0.6 + nB * 0.4);
-                        float lineV = 0.5 * lineF * brk * exp(-back / 5.0);    // gone within a board length or two: further back, on dark water, they read as road markings
+                        float lineV = 0.22 * lineF * brk * exp(-back / 3.0);   // faint and short: crisp and long they were two drawn stripes    // gone within a board length or two: further back, on dark water, they read as road markings
                         // the turn's wash: streaky, gentler and shorter -- with its hard inner edge and blotchy
                         // breakup it read as a bright bar with camouflage beside it whenever he carved
                         float washV = 0.6 * washF * smoothstep(0.40, 0.80, nF * 0.6 + nB * 0.25 + nC * 0.15) * exp(-back / 14.0);   // brighter and smoother it was a solid white bar
