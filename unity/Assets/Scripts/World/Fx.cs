@@ -410,8 +410,10 @@ public class Fx : MonoBehaviour
     void Spray(Vector3 tail, float outward, float k, float dt)
     {
         float flow = Flow(), sp = Mathf.InverseLerp(14f, 50f, flow);
-        float power = k * (0.55f + 0.45f * sp);
-        float m = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.55f, power));   // a firm carve throws water, not only the hardest
+        // speed adds to it but does not gate it: at an ordinary riding speed a firm turn still throws a
+        // full fan (tied to speed, a carve at 13 mph threw almost nothing)
+        float power = k * (0.75f + 0.25f * sp);
+        float m = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.06f, 0.45f, power));
         if (m <= 0.001f) { sprayAcc = dotAcc = 0f; return; }
         float reach = 0.5f + 0.5f * power, rate = fastFx ? 0.5f : 1f;
         Vector3 fwd = tailFwd.sqrMagnitude > 0.5f ? tailFwd.normalized : Vector3.forward * -1f;
@@ -421,21 +423,21 @@ public class Fx : MonoBehaviour
         // whatever their number: worked out in a browser test bed of this same fan, against footage.
         if (carveMist != null)
         {
-            sprayAcc += dt * rate * 520f * m;
+            sprayAcc += dt * rate * 600f * m;
             while (sprayAcc >= 1f)
             {
                 sprayAcc -= 1f;
                 float fan = Mathf.Clamp01(0.5f + (Random.value + Random.value - 1f) * 0.6f);
                 // a rail on edge throws water at near the board's own speed: a curtain several feet
                 // tall off a hard carve, not a puff at the tail
-                float spd = (5f + 11f * Random.value) * reach;
+                float spd = (6f + 14f * Random.value) * reach;
                 carveMist.Emit(new ParticleSystem.EmitParams
                 {
                     position = tail + fwd * (2.6f * Random.value) + new Vector3(0f, 0.05f + 0.15f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.25f),
-                    startSize = (0.35f + 0.5f * Random.value) * (0.7f + 0.5f * m),
+                    startSize = (0.5f + 0.7f * Random.value) * (0.7f + 0.5f * m),
                     startLifetime = 0.45f + 0.4f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.13f * (0.7f + 0.6f * Random.value))
+                    startColor = new Color(1f, 1f, 1f, 0.22f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
             // and its white root: the dense mass the rail throws first, low and close to the tail,
@@ -451,9 +453,9 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (1.4f * Random.value) + new Vector3(0f, 0.1f + 0.2f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.08f),
-                    startSize = (0.45f + 0.45f * Random.value) * (0.7f + 0.5f * m),
+                    startSize = (0.6f + 0.6f * Random.value) * (0.7f + 0.5f * m),
                     startLifetime = 0.3f + 0.25f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.2f * (0.7f + 0.6f * Random.value))
+                    startColor = new Color(1f, 1f, 1f, 0.4f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
         }
@@ -565,7 +567,9 @@ public class Fx : MonoBehaviour
         r.renderMode = ParticleSystemRenderMode.Billboard;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         var m = Bootstrap.SoftParticles(Bootstrap.DropTex());
-        if (m != null) { Soften(m, 0.8f); NearFade(m, 4f, 12f); r.material = m; }
+        // faded only close to the lens: faded from 12 ft, the spray beside him (11 ft from the
+        // camera) was drawn at a fraction of its strength
+        if (m != null) { Soften(m, 0.8f); NearFade(m, 2f, 6f); r.material = m; }
         return ps;
     }
 
