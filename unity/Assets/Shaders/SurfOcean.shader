@@ -166,8 +166,11 @@ Shader "Surf/Ocean"
                 float fzQ = abs(lq.z) / max(0.01, _HullS.y), fzC = saturate(fzQ);
                 float halfQ = _HullS.x * sqrt(saturate(1.0 - fzC * fzC * fzC * fzC));
                 d = abs(lq.x) - halfQ;
-                float tailW = 0.4 + 0.6 * smoothstep(-0.4, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
-                float endF = 1.0 - smoothstep(1.0, 1.6, fzQ);
+                // all along the down rail, nose to tail (weighted to the nose, its underside showed)
+                float tailW = 0.7 + 0.3 * smoothstep(-0.4, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
+                // and ending with the board: carried past the nose and tail, its edge where the low side
+                // meets the high one ran on out of each end as a straight hard line across the sea
+                float endF = 1.0 - smoothstep(0.88, 1.06, fzQ);
                 // heaped against the rail from outside it, not under the board: rising from its middle,
                 // the water ran across the deck and drew its line down the board's centre
                 float outF = smoothstep(-0.30, 0.05, d);

@@ -720,7 +720,7 @@ public class Bootstrap : MonoBehaviour
                 // how deep the hull may sit before he is lifted: a real board floats IN the water,
                 // a couple of inches of hull under (more on the rails in a carve) -- at 0.06 it rode
                 // on top, the sea curving away under most of it, and read as perched on the water
-                float dC = 0.20f, dR = 0.20f + 0.12f * Mathf.Abs(rider.carve);
+                float dC = 0.20f, dR = 0.20f + 0.20f * Mathf.Abs(rider.carve);
                 for (int i = 0; i < FloatPts.Length; i++)
                 {
                     float lx = FloatPts[i].x, lz = FloatPts[i].y, q = Mathf.Abs(lz);      // across and along, as fractions of the half-width and half-length (+z the tail)
@@ -738,7 +738,9 @@ public class Bootstrap : MonoBehaviour
             floatLift = need > floatLift ? need : Mathf.MoveTowards(floatLift, need, dt * 1.5f);
             // and settled into it: the ride's height is the highest of the water under the board, so
             // without this the hull sat on the crest of every ripple; eased in and out with the water
-            boardSink = Mathf.MoveTowards(boardSink, onWater ? 0.14f : 0f, dt * 0.8f);
+            // and deeper through a carve, the rail it leans onto driven into the water (riding it on
+            // top, the underside showed under the nose)
+            boardSink = Mathf.MoveTowards(boardSink, onWater ? 0.14f + 0.08f * Mathf.Abs(rider.carve) : 0f, dt * 0.8f);
             rider.transform.position += Vector3.up * (floatLift - boardSink);
         }
         else { floatLift = 0f; boardSink = 0f; }
