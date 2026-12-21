@@ -9,6 +9,7 @@ public class Bootstrap : MonoBehaviour
     Multi mp; MpHud mpHud; Net net; bool mpPending;          // the shared ocean and its modes (Multi); the round about to start
     Fx fx;
     readonly System.Collections.Generic.List<MeshRenderer> fins = new System.Collections.Generic.List<MeshRenderer>();
+    readonly System.Collections.Generic.List<Renderer> riderHidden = new System.Collections.Generic.List<Renderer>();
     ParticleSystem spray; Transform rig, pug; RiderRig riderRig; ProcRig procRig; float wakeA;
     Beach beach; Camera cam; GameObject boardGo; SetWave setWave; Whirlpool whirl; Crate crate; Shop shop; Coconuts cocos; Ufo ufo; Dive dive; Island island; Chute chute;
     Quests quests; QuestBoard questBoard; StatsPanel stats; SettingsPanel settings; SchoolPanel school; ProfilePanel profile; GuidePanel guide;
@@ -35,7 +36,6 @@ public class Bootstrap : MonoBehaviour
         }
         return wakeHist[0].y;
     }
-    float riderReflShift;
     Vector3 pugBase = Vector3.one; GltfClips riderClips;   // the rider's fitted scale; the clip a rig-less rider plays
     Vector3 hullMin, hullMax; bool hullOk; float hullRise, hullThick = 0.2f, floatLift, boardSink;
     // where the hull is checked against the sea: the middle, both rails, the rails fore and aft, the tail
@@ -154,13 +154,20 @@ public class Bootstrap : MonoBehaviour
         reflect.beforeRender = y =>
         {
             spawner.SeatForReflection(y);
-            riderReflShift = rider.running ? y - rider.waterY : 0f;
-            if (riderReflShift != 0f) rider.transform.position += new Vector3(0f, riderReflShift, 0f);
+            // the board and the pug stay out of the sea's mirror while he rides: seated on the mirror's
+            // flat level, a leaning, rockered board came back as a second board joined to the real one
+            // under its nose, upside down and showing its pale underside -- the "plate" under the board
+            // in a carve. (The rough water right round a moving board mirrors nothing clearly anyway.)
+            riderHidden.Clear();
+            if (rider.running)
+                foreach (var r in rider.GetComponentsInChildren<Renderer>(false))
+                    if (r.enabled && !r.forceRenderingOff) { r.forceRenderingOff = true; riderHidden.Add(r); }
         };
         reflect.afterRender = () =>
         {
             spawner.UnseatAfterReflection();
-            if (riderReflShift != 0f) { rider.transform.position -= new Vector3(0f, riderReflShift, 0f); riderReflShift = 0f; }
+            foreach (var r in riderHidden) if (r != null) r.forceRenderingOff = false;
+            riderHidden.Clear();
         };
         chase = camGo.AddComponent<ChaseCamera>(); chase.rider = rider; chase.cam = cam; chase.dive = dive; chase.island = island; chase.chute = chute; island.chase = chase; chute.chase = chase;
         chase.Refit(pug, rig);
