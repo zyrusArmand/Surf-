@@ -411,7 +411,7 @@ public class Fx : MonoBehaviour
     {
         float flow = Flow(), sp = Mathf.InverseLerp(14f, 50f, flow);
         float power = k * (0.55f + 0.45f * sp);
-        float m = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 0.75f, power));
+        float m = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.18f, 0.65f, power));   // a firm carve throws water, not only the hardest
         if (m <= 0.001f) { sprayAcc = dotAcc = 0f; return; }
         float reach = 0.5f + 0.5f * power, rate = fastFx ? 0.5f : 1f;
         Vector3 fwd = tailFwd.sqrMagnitude > 0.5f ? tailFwd.normalized : Vector3.forward * -1f;
@@ -433,13 +433,31 @@ public class Fx : MonoBehaviour
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.25f),
                     startSize = (0.25f + 0.4f * Random.value) * (0.7f + 0.5f * m),
                     startLifetime = 0.35f + 0.3f * Random.value,
-                    startColor = new Color(1f, 1f, 1f, 0.06f * (0.7f + 0.6f * Random.value))
+                    startColor = new Color(1f, 1f, 1f, 0.09f * (0.7f + 0.6f * Random.value))
+                }, 1);
+            }
+            // and its white root: the dense mass the rail throws first, low and close to the tail,
+            // rising and going out rather than blown back (blown back, it streaked into a beam toward
+            // the lens). Tuned in the test bed (Tools~/fxbed, root=110 ra=0.14 rf=0.08) against footage.
+            rootAcc += dt * rate * 110f * m;
+            while (rootAcc >= 1f)
+            {
+                rootAcc -= 1f;
+                float fan = Mathf.Clamp01(0.5f + (Random.value + Random.value - 1f) * 0.5f);
+                float spd = (1.5f + 2.5f * Random.value) * reach;
+                carveMist.Emit(new ParticleSystem.EmitParams
+                {
+                    position = tail + fwd * (1.4f * Random.value) + new Vector3(0f, 0.1f + 0.2f * Random.value, flow * dt * Random.value),
+                    velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.08f),
+                    startSize = (0.4f + 0.5f * Random.value) * (0.7f + 0.5f * m),
+                    startLifetime = 0.25f + 0.2f * Random.value,
+                    startColor = new Color(1f, 1f, 1f, 0.14f * (0.7f + 0.6f * Random.value))
                 }, 1);
             }
         }
         if (carve != null)
         {
-            dotAcc += dt * rate * 160f * m;
+            dotAcc += dt * rate * 220f * m;
             while (dotAcc >= 1f)
             {
                 dotAcc -= 1f;
@@ -450,7 +468,7 @@ public class Fx : MonoBehaviour
                 {
                     position = tail + fwd * (2.0f * Random.value) + new Vector3(0f, 0.1f + 0.3f * Random.value, flow * dt * Random.value),
                     velocity = FanDir(fan, outward, fwd) * spd + new Vector3(0f, 0f, flow * 0.3f),
-                    startSize = 0.03f + 0.035f * Random.value,
+                    startSize = 0.042f + 0.049f * Random.value,        // big enough to read as drops on a phone, not specks
                     startLifetime = 0.5f + 0.4f * Random.value,
                     startColor = new Color(1f, 1f, 1f, 0.35f + 0.3f * Random.value)
                 }, 1);
@@ -566,9 +584,12 @@ public class Fx : MonoBehaviour
                 back = into * into * into * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.05f, 0.12f, day.sunDir.y));
             }
             drop = hz * (1.1f * sky) + glow * (1.2f * back);
+            // spray reads WHITE in the footage, warmed a little by the light; all sky it came out peach
+            drop = Color.Lerp(new Color(0.93f, 0.95f, 0.97f) * (0.55f + 0.45f * sky), drop, 0.4f);
             // never past white: brighter, and the bloom made sparks of them
             float dm = Mathf.Max(drop.r, Mathf.Max(drop.g, drop.b)); if (dm > 1.0f) drop /= dm;
             haze = hz * (0.95f * (0.6f + 0.4f * day.daylight)) + glow * (1.4f * back);   // mist sees the whole sky, never as dim as the drops
+            haze = Color.Lerp(new Color(0.94f, 0.96f, 0.98f) * (0.6f + 0.4f * day.daylight), haze, 0.4f);
             hazeA = Mathf.Min(1f, 0.7f + 0.5f * back);
         }
         Color glint = (drop * 2.6f).gamma;      // past white: the bloom picks them out as glints
