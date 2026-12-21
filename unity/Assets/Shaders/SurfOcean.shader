@@ -738,10 +738,33 @@ Shader "Surf/Ocean"
                         foam = max(foam, rf);
                     }
                 }
-                // (no band of white water drawn round the board's outline: hugging it with a hard inner
-                // edge, lit cream by a low sun, it read as a flat plate under the board, wider than the
-                // board itself. The water the board shoves aside is the swell against its down rail,
-                // in the sea's own shape and light.)
+                // ---- where the sea meets the board ----
+                // Real water never stops at a rail in a clean line: it piles against the rail in the water
+                // and boils white along it, thickest toward the tail. A soft, broken band just outside the
+                // board's outline, only where the water stands up at the rail's underside (the rail the
+                // board leans onto, not one lifted clear of the sea).
+                if (_HullS.w > 0.5)
+                {
+                    float3 lq = hLq; float dQ = hdQ;
+                    if (dQ > 0.0 && dQ < 1.3)
+                    {
+                        // where the water meets the rail; once it stands over the deck the board is under
+                        // the sea there, and plain water lies over it with no white ring round it
+                        float wet = smoothstep(-0.30, 0.02, hOver) * (1.0 - smoothstep(0.45 * _HullC.w, 0.9 * _HullC.w, hOver));
+                        // carving, the rail driven under churns the swell it heaps up white along it
+                        float dL; float carveLow = leanLow(i.w, dL);
+                        wet = max(wet, carveLow);
+                        float tailW = 0.35 + 0.65 * smoothstep(-0.3, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
+                        float2 qn = float2(i.w.x, i.w.z - _Run);
+                        float n1 = fbm(qn * 5.0 + float2(0.0, _T * 0.8)), n2 = fbm(qn * 13.0 + 2.3);
+                        float band = exp(-max(dQ, 0.0) / (0.22 + 0.28 * tailW)) * smoothstep(0.0, 0.06, dQ);
+                        // solid white against the rail, breaking up only at its outer edge (broken all
+                        // through, it read as fragments)
+                        float boil = band * wet * tailW * smoothstep(0.20, 0.60, n1 * 0.65 + n2 * 0.35 + 0.45 * band);
+                        col = lerp(col, float3(0.95, 0.975, 1.0) * lerp(0.80, 1.0, saturate(_Light)), saturate(boil) * 0.85);
+                        foam = max(foam, boil);
+                    }
+                }
                 // the set wave's face: a darker band low on the wall, green light through it, foam
                 // along the crest, and the sections behind the break collapsed to whitewater
                 if (_SwA > 0.0015)
