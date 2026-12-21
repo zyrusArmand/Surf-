@@ -168,12 +168,15 @@ Shader "Surf/Ocean"
                 d = abs(lq.x) - halfQ;
                 float tailW = 0.4 + 0.6 * smoothstep(-0.4, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
                 float endF = 1.0 - smoothstep(1.0, 1.6, fzQ);
-                return k * low * tailW * endF;
+                // heaped against the rail from outside it, not under the board: rising from its middle,
+                // the water ran across the deck and drew its line down the board's centre
+                float outF = smoothstep(-0.30, 0.05, d);
+                return k * low * tailW * endF * outF;
             }
             float bulgeH(float3 w)
             {
                 float d; float s = leanLow(w, d);
-                return s * 0.7 * exp(-max(d, 0.0) / 1.1);    // up to 8 inches, spreading a foot and more (at 5 inches it hardly showed)
+                return s * 0.6 * exp(-max(d, 0.0) / 1.1);    // up to 7 inches, spreading a foot and more (at 5 inches it hardly showed)
             }
 
             float wakeCx(float dz)

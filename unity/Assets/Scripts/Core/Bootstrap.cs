@@ -759,7 +759,10 @@ public class Bootstrap : MonoBehaviour
         // if the board hovered. They are under the water there, so they are not drawn there; in the
         // air, in a wipeout and on the beach they show.
         {
-            bool showFins = beach.Showing || !rider.running || rider.airborne || rider.wipe;
+            // shown only when clearly up out of the sea: "airborne" also flickers on over chop and through
+            // a hard carve, and the beach can still be up as a run starts, and either let a pale fin
+            // show under the board as he carved
+            bool showFins = !rider.running || rider.wipe || (rider.airborne && rider.py > rider.waterY + 1.0f);
             foreach (var fr in fins) if (fr != null && fr.enabled != showFins) fr.enabled = showFins;
         }
         if (riderRig != null) riderRig.tuckW = rider.kfTuck;
