@@ -344,6 +344,21 @@ Shader "Surf/Ocean"
             float fbm(float2 p){ float v = 0, a = 0.5; float2x2 m = float2x2(1.62, 1.18, -1.18, 1.62);
                 [unroll] for (int k = 0; k < 3; k++){ v += a * vn(p); p = mul(m, p); a *= 0.5; } return v / 0.875; }
 
+            // feet out from the board's outline seen from above (negative inside it), and how high this
+            // water stands over the board's underside there; dQ is 9 with no board on the water
+            void hullAt(float3 w, out float dQ, out float overU, out float fzC, out float3 lq)
+            {
+                dQ = 9.0; overU = 0.0; fzC = 1.0; lq = 0.0;
+                if (_HullS.w > 0.5)
+                {
+                    lq = mul(_HullW2L, float4(w, 1.0)).xyz; lq.xz -= _HullC.xy;
+                    float fzQ = abs(lq.z) / max(0.01, _HullS.y); fzC = saturate(fzQ);
+                    float halfQ = _HullS.x * sqrt(saturate(1.0 - fzC * fzC * fzC * fzC));
+                    dQ = max(abs(lq.x) - halfQ, (fzQ - 1.0) * _HullS.y);
+                    overU = lq.y - (_HullS.z + _HullC.z * fzC * fzC);
+                }
+            }
+
             half4 frag(V i) : SV_Target
             {
                 // ---- and per pixel: no water inside the hull ----
@@ -587,6 +602,9 @@ Shader "Surf/Ocean"
                     float wf = along * churn * _WakeA * 1.6;
                     foam = max(foam, wf * (0.6 + 0.4 * lace));
                 }
+                float hdQ, hOver, hFz; float3 hLq; hullAt(i.w, hdQ, hOver, hFz, hLq);
+                float clearOver = smoothstep(-0.02, 0.10, hdQ);     // 0 over the board, 1 off it
+                foam *= clearOver;
                 col = lerp(col, float3(0.94, 0.97, 1.0), foam * 0.66);
                 // ---- the rails' foam, as a real board leaves it ----
                 // From reference footage: a thin, crisp, bright line off each rail that runs a long way
@@ -641,7 +659,7 @@ Shader "Surf/Ocean"
                         // in a carve the outside rail is buried from the middle of the board back, and the
                         // water it shoves aside boils white all along it, not only off the tail
                         float startW = lerp(startF, smoothstep(-3.6, -0.8, dzr), saturate(abs(_WakeC) * 1.5));
-                        float rf = saturate(max(lineV * startF, (washV + speck) * startW)) * wk;
+                        float rf = saturate(max(lineV * startF, (washV + speck) * startW)) * wk * clearOver;
                         float halfL = 0.58 + back * 0.06;
                         float slick = (1.0 - smoothstep(halfL - 0.6, halfL + 0.3, abs(i.w.x - cxr))) * smoothstep(2.0, 6.0, back) * exp(-back / 12.0) * wk;
                         col = lerp(col, col * float3(0.82, 0.88, 0.90), slick * 0.08);   // barely: stronger, it ran back as a dark road between the dashes
@@ -656,18 +674,16 @@ Shader "Surf/Ocean"
                 // board leans onto, not one lifted clear of the sea).
                 if (_HullS.w > 0.5)
                 {
-                    float3 lq = mul(_HullW2L, float4(i.w, 1.0)).xyz; lq.xz -= _HullC.xy;
-                    float fzQ = abs(lq.z) / max(0.01, _HullS.y), fzC = saturate(fzQ);
-                    float halfQ = _HullS.x * sqrt(saturate(1.0 - fzC * fzC * fzC * fzC));
-                    float dQ = max(abs(lq.x) - halfQ, (fzQ - 1.0) * _HullS.y);     // feet out from the outline
-                    if (dQ > -0.15 && dQ < 1.3)
+                    float3 lq = hLq; float dQ = hdQ;
+                    if (dQ > 0.0 && dQ < 1.3)
                     {
-                        float under = _HullS.z + _HullC.z * fzC * fzC;               // the underside here
-                        float wet = smoothstep(-0.30, 0.02, lq.y - under);
+                        // where the water meets the rail; once it stands over the deck the board is under
+                        // the sea there, and plain water lies over it with no white ring round it
+                        float wet = smoothstep(-0.30, 0.02, hOver) * (1.0 - smoothstep(0.45 * _HullC.w, 0.9 * _HullC.w, hOver));
                         float tailW = 0.35 + 0.65 * smoothstep(-0.3, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
                         float2 qn = float2(i.w.x, i.w.z - _Run);
                         float n1 = fbm(qn * 5.0 + float2(0.0, _T * 0.8)), n2 = fbm(qn * 13.0 + 2.3);
-                        float band = exp(-max(dQ, 0.0) / (0.22 + 0.28 * tailW)) * smoothstep(-0.15, 0.03, dQ);
+                        float band = exp(-max(dQ, 0.0) / (0.22 + 0.28 * tailW)) * smoothstep(0.0, 0.06, dQ);
                         // solid white against the rail, breaking up only at its outer edge (broken all
                         // through, it read as fragments)
                         float boil = band * wet * tailW * smoothstep(0.20, 0.60, n1 * 0.65 + n2 * 0.35 + 0.45 * band);
@@ -730,6 +746,12 @@ Shader "Surf/Ocean"
                         float tear = fbm(fpF * 2.6 + float2(_T * 0.13, -_T * 0.10));
                         float ring = (1.0 - smoothstep(0.0, 0.55 + 0.45 * tear, under)) * smoothstep(0.30, 0.65, tear + 0.25);
                         float shallow = 1.0 - smoothstep(0.0, 5.0, under);
+                        // not over or round a board that is under the sea: it took the hull below as a
+                        // rock in the shallows and turned the water over the tail and its pad white and
+                        // pale, with a white ring round the outline. Riding on the water, its ring stays.
+                        float subB = smoothstep(0.45 * _HullC.w, 0.9 * _HullC.w, hOver);
+                        float boardK = 1.0 - (1.0 - smoothstep(0.3, 0.8, hdQ)) * max(1.0 - clearOver, subB);
+                        ring *= boardK; shallow *= boardK;
                         col = lerp(col, col * float3(0.82, 1.06, 1.04) + float3(0.02, 0.10, 0.09), shallow * 0.45);
                         col = lerp(col, float3(0.95, 0.98, 1.0), saturate(ring) * 0.85 * (1.0 - smoothstep(60.0, 140.0, dCam)));
                     }
