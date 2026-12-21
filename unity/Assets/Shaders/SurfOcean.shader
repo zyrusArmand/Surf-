@@ -152,8 +152,10 @@ Shader "Surf/Ocean"
             // The water a leaning board shoves aside: carving, the rail that is down drives into the sea
             // and the water heaps up against it in a swell that runs over that rail, deepest toward the
             // tail. Only on the low side and only as he leans; 0 riding flat. In feet, on the sea's height.
-            float bulgeH(float3 w)
+            // how much of that swell stands here, 0..1 (its shape across and along the board, without its falloff outward)
+            float leanLow(float3 w, out float d)
             {
+                d = 9.0;
                 if (_HullS.w < 0.5) return 0.0;
                 float3 r0 = float3(_HullW2L[0][0], _HullW2L[0][1], _HullW2L[0][2]);   // the board's across, in the world
                 float lean = abs(r0.y) / max(1e-4, length(r0));                        // sine of how far it leans
@@ -163,10 +165,15 @@ Shader "Surf/Ocean"
                 float low = smoothstep(-0.15, 0.35, -sign(r0.y) * lq.x / max(0.01, _HullS.x));   // the down rail's side
                 float fzQ = abs(lq.z) / max(0.01, _HullS.y), fzC = saturate(fzQ);
                 float halfQ = _HullS.x * sqrt(saturate(1.0 - fzC * fzC * fzC * fzC));
-                float d = abs(lq.x) - halfQ;
+                d = abs(lq.x) - halfQ;
                 float tailW = 0.4 + 0.6 * smoothstep(-0.4, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
                 float endF = 1.0 - smoothstep(1.0, 1.6, fzQ);
-                return k * low * tailW * endF * 0.45 * exp(-max(d, 0.0) / 0.9);
+                return k * low * tailW * endF;
+            }
+            float bulgeH(float3 w)
+            {
+                float d; float s = leanLow(w, d);
+                return s * 0.7 * exp(-max(d, 0.0) / 1.1);    // up to 8 inches, spreading a foot and more (at 5 inches it hardly showed)
             }
 
             float wakeCx(float dz)
@@ -731,6 +738,9 @@ Shader "Surf/Ocean"
                         // where the water meets the rail; once it stands over the deck the board is under
                         // the sea there, and plain water lies over it with no white ring round it
                         float wet = smoothstep(-0.30, 0.02, hOver) * (1.0 - smoothstep(0.45 * _HullC.w, 0.9 * _HullC.w, hOver));
+                        // carving, the rail driven under churns the swell it heaps up white along it
+                        float dL; float carveLow = leanLow(i.w, dL);
+                        wet = max(wet, carveLow);
                         float tailW = 0.35 + 0.65 * smoothstep(-0.3, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
                         float2 qn = float2(i.w.x, i.w.z - _Run);
                         float n1 = fbm(qn * 5.0 + float2(0.0, _T * 0.8)), n2 = fbm(qn * 13.0 + 2.3);
