@@ -149,6 +149,26 @@ Shader "Surf/Ocean"
             // the editor's diagnostic shots (SurfShots) switch one thing off at a time: 1 the rails' foam, wash
             // and slick, 2 the wake's ridges and trough, 3 the reflection. Always 0 in the game.
             float _SurfDebug;
+            // The water a leaning board shoves aside: carving, the rail that is down drives into the sea
+            // and the water heaps up against it in a swell that runs over that rail, deepest toward the
+            // tail. Only on the low side and only as he leans; 0 riding flat. In feet, on the sea's height.
+            float bulgeH(float3 w)
+            {
+                if (_HullS.w < 0.5) return 0.0;
+                float3 r0 = float3(_HullW2L[0][0], _HullW2L[0][1], _HullW2L[0][2]);   // the board's across, in the world
+                float lean = abs(r0.y) / max(1e-4, length(r0));                        // sine of how far it leans
+                float k = smoothstep(0.12, 0.50, lean);
+                if (k < 0.001) return 0.0;
+                float3 lq = mul(_HullW2L, float4(w, 1.0)).xyz; lq.xz -= _HullC.xy;
+                float low = smoothstep(-0.15, 0.35, -sign(r0.y) * lq.x / max(0.01, _HullS.x));   // the down rail's side
+                float fzQ = abs(lq.z) / max(0.01, _HullS.y), fzC = saturate(fzQ);
+                float halfQ = _HullS.x * sqrt(saturate(1.0 - fzC * fzC * fzC * fzC));
+                float d = abs(lq.x) - halfQ;
+                float tailW = 0.4 + 0.6 * smoothstep(-0.4, 0.8, lq.z * _HullTail / max(0.01, _HullS.y));
+                float endF = 1.0 - smoothstep(1.0, 1.6, fzQ);
+                return k * low * tailW * endF * 0.45 * exp(-max(d, 0.0) / 0.9);
+            }
+
             float wakeCx(float dz)
             {
                 float u = clamp(dz / 5.0, 0.0, 6.999); int i0 = (int)u;      // samples 5 ft apart (Bootstrap)
@@ -294,6 +314,7 @@ Shader "Surf/Ocean"
                 float st = saturate((_Shore - wp.z) / _ShoreW); st = st * st * (3.0 - 2.0 * st);
                 h *= st; dhx *= st; dhz *= st;
                 wp.y = h + _Lift;
+                wp.y += bulgeH(wp);     // the swell against a carving board's down rail (in its shape, not its colour)
                 // ---- the board is a solid thing on the water: no crest comes up through the hull ----
                 // Inside the board's own outline (a rounded plan, narrowing to nose and tail) the
                 // surface is held just under its bottom, eased in over the last few inches of rail
@@ -309,6 +330,11 @@ Shader "Surf/Ocean"
                     float inside = (1.0 - smoothstep(halfW - 0.12, halfW + 0.10, abs(lp.x))) * (1.0 - smoothstep(0.97, 1.04, fzR));
                     inside *= step(0.0001, halfW + 0.10 - abs(lp.x)) * step(fzR, 1.04);
                     float upY = _HullW2L[1][1];                       // how a world rise moves along the board's own up
+                    // and only while it lies near flat: leaning into a carve, pushing the sea down "under" a
+                    // tilted hull dug a hole in the water beside it and the buried half of the board showed
+                    // through. Leaning, the down rail is meant to be under the water.
+                    float3 r0h = float3(_HullW2L[0][0], _HullW2L[0][1], _HullW2L[0][2]);
+                    inside *= 1.0 - smoothstep(0.12, 0.35, abs(r0h.y) / max(1e-4, length(r0h)));
                     // held down only to just under the deck, not to the underside: held to the underside,
                     // the vertices under the board were pulled down and the ones a grid step outside it
                     // were not, so the sea sloped away all round it and the whole hull and rails stood
@@ -325,10 +351,6 @@ Shader "Surf/Ocean"
                 }
                 o.w = wp;
                 o.n = normalize(float3(-dhx, 1.0, -dhz));
-                // the colour and foam read the sea's height (i.h): the wake's narrow ridges and trough are
-                // kept out of it. Sampled at vertices three quarters of a foot apart, a ridge half a foot
-                // wide lands on a vertex every few feet, so it drew a dashed white line down one side of
-                // the track, and the trough a dark road down the middle. They are lit per pixel instead.
                 o.h = h;
                 o.pos = TransformWorldToHClip(wp);
                 o.sp = ComputeScreenPos(o.pos);
@@ -409,6 +431,13 @@ Shader "Surf/Ocean"
                     float gx = (wakeH(pw + float2(we, 0)) - wakeH(pw - float2(we, 0))) / (2.0 * we);
                     float gz = (wakeH(pw + float2(0, we)) - wakeH(pw - float2(0, we))) / (2.0 * we);
                     N = normalize(N + float3(-gx, 0.0, -gz));
+                }
+                if (_HullS.w > 0.5)
+                {
+                    const float be = 0.08;
+                    float bx = bulgeH(i.w + float3(be, 0, 0)) - bulgeH(i.w - float3(be, 0, 0));
+                    float bz = bulgeH(i.w + float3(0, 0, be)) - bulgeH(i.w - float3(0, 0, be));
+                    N = normalize(N + float3(-bx, 0.0, -bz) / (2.0 * be));
                 }
                 // churned water: along the rails and behind the tail the sea is broken into small choppy,
                 // tumbling facets rather than left glassy and flat, pinned to the water and carried back
