@@ -23507,7 +23507,10 @@ var poseTake=0, poseCrouch=0, poseExt=0, poseAir=0, poseLand=0;
 // lens never jumps. It widens the field of view a little, leans the shot into a carve, and
 // brings up the streaks at the edges. CAM_FOV is the game's one lens; the menus put it back.
 var camSpd=0, camRoll=0;
-var CAM_FOV=62, CAM_FOV_FAST=7.5;    // degrees at rest, and how many more at the ceiling
+var CAM_FOV=62, CAM_FOV_FAST=7.5;
+// how far (feet, at the aim) the lens swings toward an arriving set wave, and how many degrees it
+// opens while it does -- see the camera's set-wave block
+var SW_LOOK=4.5, SW_LOOK_FOV=7, _swLook=0;    // degrees at rest, and how many more at the ceiling
 var glFace=0;                          // 0 side-on to the board, 1 square to the nose under the wing
 var _jsFoam=0, _jsTail=0;              // its wake and its rooster tail, per second not per frame
 let lastKind='',sameRun=0,bigFinCd=6,octCd=0,laneSlot=(Math.random()*5)|0;
@@ -46993,6 +46996,18 @@ function update(dt){
     aimY+=((py+launchLift+(DIVE_AIM_UP+(SWIM_AIM_UP-DIVE_AIM_UP)*_se))-aimY)*_ae;
     aimZ+=((pz-DIVE_AIM_AHEAD)-aimZ)*_ae;
   }
+  // ---- and the lens TURNS TO WATCH IT COME ----
+  // The set wave rises out on the side and closes on him, and the chase camera kept staring down
+  // the lane the whole time -- the biggest thing in the game arrived as a hump at the edge of the
+  // frame. So while it builds the aim swings out toward it and the lens opens a few degrees,
+  // and both are back to nothing by the time it has formed round him: the barrel's own shot
+  // (and the lock it captures) are exactly what they were.
+  _swLook=0;
+  if(swPh===SWP.SWELL){
+    const k=Math.min(1,swT/SW_SWELL)/0.85;
+    _swLook=k<1?Math.pow(Math.sin(Math.PI*k),1.5):0;
+    aimX+=swS*SW_LOOK*_swLook;
+  }
   if(swPh===SWP.RIDE&&!swTubeRide&&swCurlA>0.05){
     const pa1=swPeelA(pz), pb1=swPeelB(pz);
     const rad1=SW_R*(0.16+0.84*pa1)*(1-0.55*pb1), fold1=1-0.38*pb1;
@@ -47221,7 +47236,7 @@ function update(dt){
     const held=swTubeRide||_isle||diveOn;
     const s=Math.max(0,Math.min(1,(eff-SPD_LO)/(SPD_HI-SPD_LO)));
     camSpd=ease(camSpd,held?camSpd:s,dt,2.0);
-    const fovT=CAM_FOV+CAM_FOV_FAST*camSpd*camSpd;        // subtle low down, all of it at the top
+    const fovT=CAM_FOV+CAM_FOV_FAST*camSpd*camSpd+SW_LOOK_FOV*_swLook;  // subtle low down, all of it at the top
     if(Math.abs(camera.fov-fovT)>0.02){ camera.fov=fovT; camera.updateProjectionMatrix(); }
     // a few degrees into the turn, more of them the faster he is going; rotateZ about the
     // view axis is a roll of the picture and nothing else
