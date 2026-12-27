@@ -3408,6 +3408,9 @@ function fxInit(){
         uAmt:{value:0.26},uVig:{value:0.14},uGrade:{value:0.0},
         // the ride's own: shafts of light off the sun's bloom, and a blur at the edges at speed
         uRays:{value:0.0},uSunUV:{value:new THREE.Vector2(0.5,0.3)},uSpeed:{value:0.0},
+        // the ride's camera blur (how far the world slid across the frame this frame, in uv) and
+        // where the rider is on screen, who stays sharp; and the vivid grade's strength
+        uMB:{value:new THREE.Vector2(0,0)},uRider:{value:new THREE.Vector2(0.5,0.3)},uVib:{value:0.0},
         uFish:{value:0.0},uTheta:{value:0.8},uAsp:{value:1.0},
         uDof:{value:0},uFocus:{value:30.0},uRange:{value:26.0},uNear:{value:0.1},uFar:{value:1600.0}},
       vertexShader:_FX_VS, fragmentShader:`
@@ -3415,6 +3418,7 @@ function fxInit(){
         uniform sampler2D tZ; uniform sampler2D tF;
         uniform float uAmt; uniform float uVig; uniform float uGrade;
         uniform float uRays; uniform vec2 uSunUV; uniform float uSpeed;
+        uniform vec2 uMB; uniform vec2 uRider; uniform float uVib;
         uniform float uFish; uniform float uTheta; uniform float uAsp;
         uniform float uDof; uniform float uFocus; uniform float uRange;
         uniform float uNear; uniform float uFar;
@@ -3505,6 +3509,35 @@ function fxInit(){
               for(int i=1;i<=4;i++)b+=texture2D(tD,vUvF-d*k*float(i)).rgb;
               c=b*0.2;
             }
+          }
+          // ---- CAMERA MOTION BLUR ----
+          // When the view swings -- a carve, a cutback, the lens chasing him round a turn -- the
+          // world streaks across the frame along the way it moved, as a real camera's shutter
+          // smears it. He is moving WITH the lens, so he stays sharp: the blur fades out round
+          // where he stands on screen. Six taps along the slide, only while the view is turning.
+          float mbl=length(uMB);
+          if(mbl>0.0008){
+            vec2 rd=(vUvF-uRider)*vec2(uAsp,1.0);
+            float keep=smoothstep(0.07,0.26,length(rd));
+            if(keep>0.001){
+              vec3 b=vec3(0.0);
+              for(int i=0;i<6;i++){ float t=(float(i)/5.0-0.5); b+=texture2D(tD,vUvF+uMB*t).rgb; }
+              c=mix(c,b/6.0,keep);
+            }
+          }
+          // ---- the VIVID grade: colour with some life in it ----
+          // Vibrance rather than saturation: it lifts the muted colours (the sea's blues and
+          // greens, the sky) more than ones already strong (the board's paint, the pug), so the
+          // water goes turquoise without the paint going neon. And a gentle S-curve about the
+          // middle, which is what "punchy" is: darks a touch deeper, lights a touch brighter.
+          if(uVib>0.0){
+            float lv=dot(c,vec3(0.2126,0.7152,0.0722));
+            float mx=max(c.r,max(c.g,c.b)), mn=min(c.r,min(c.g,c.b));
+            float sat=(mx-mn)/max(mx,1e-4);
+            vec3 v=mix(vec3(lv),c,1.0+uVib*0.55*(1.0-sat));
+            vec3 lg=log2(max(v,1e-4)/0.18);
+            v=0.18*exp2(lg*(1.0+uVib*0.14));
+            c=mix(c,max(v,0.0),min(1.0,uVib*2.0));
           }
           // ---- the grade, in LINEAR, which is the only place it belongs ----
           // Done here rather than by moving the lights again, because "warm" and "warm light" are
@@ -3646,6 +3679,7 @@ function present(scn,cam,extra,dof,fish,grade){
   // the ride's two are per-frame: whoever wants them sets them before calling, and no other
   // screen inherits them
   fxComp.uniforms.uRays.value=0; fxComp.uniforms.uSpeed.value=0;
+  fxComp.uniforms.uMB.value.set(0,0); fxComp.uniforms.uVib.value=0;
 }
 fxInit();
 addEventListener('resize',()=>{
@@ -50449,12 +50483,31 @@ requestAnimationFrame(loop);
     fxComp.uniforms.uSunUV.value.set(_sunScr.x*0.5+0.5,_sunScr.y*0.5+0.5);
     fxComp.uniforms.uRays.value=onScr?RIDE_RAYS*Math.max(0,Math.min(1,oceanUniforms.uLight.value)):0;
     fxComp.uniforms.uSpeed.value=camSpd*camSpd;
-  }
+    // the camera blur: where a point far ahead of the lens LAST frame lands on screen THIS frame
+    // is how far the world slid across the picture -- the lens turning, which is what a shutter
+    // smears. Only the turn: the lens's own travel forward is the edge blur above.
+    camera.updateMatrixWorld();
+    _cbFar.set(0,0,-200).applyQuaternion(_cbQ).add(camera.position).project(camera);
+    let mx=-_cbFar.x*0.5*RIDE_MB, my=-_cbFar.y*0.5*RIDE_MB;
+    const ml=Math.hypot(mx,my), mcap=0.035;
+    if(ml>mcap){ mx*=mcap/ml; my*=mcap/ml; }
+    if(!_cbHave||ml>0.25){ mx=my=0; }                  // a cut, not a turn: no smear across it
+    fxComp.uniforms.uMB.value.set(mx,my);
+    _cbQ.copy(camera.quaternion); _cbHave=true;
+    _riderScr.setFromMatrixPosition(rig.matrixWorld).project(camera);
+    fxComp.uniforms.uRider.value.set(_riderScr.x*0.5+0.5,_riderScr.y*0.5+0.5+0.03);
+    fxComp.uniforms.uAsp.value=camera.aspect||1;
+    fxComp.uniforms.uVib.value=RIDE_VIB;
+  } else _cbHave=false;
   present(scene,camera,over,null,0,RIDE_GRADE);
 }
 // the ride's film look: a touch of the menu's grade, and the sun's shafts at this strength
 var RIDE_GRADE=0.35, RIDE_RAYS=0.62;
-const _sunScr=new THREE.Vector3();
+// the camera blur's strength (1 = the full slide of one frame, as a shutter open the whole frame
+// would see it; a real one is open about half) and the vivid grade's
+var RIDE_MB=0.6, RIDE_VIB=0.55;
+const _sunScr=new THREE.Vector3(), _cbFar=new THREE.Vector3(), _riderScr=new THREE.Vector3(), _cbQ=new THREE.Quaternion();
+let _cbHave=false;
 requestAnimationFrame(loop);
 })();
 </script>
