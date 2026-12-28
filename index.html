@@ -50598,7 +50598,7 @@ function _bdIsland(cx,cz,W,D,H,seed,nx,nz){
     // and only a whisper of the finer set
     const rid=0.5+0.5*Math.sin(x*0.16+ph[0]+Math.sin(z*0.08+ph[1])*1.2);
     const rid2=0.5+0.5*Math.sin(x*0.41+ph[2]+z*0.17+Math.sin(x*0.11+ph[3]));
-    h*=0.78+0.16*rid+0.06*rid2;
+    h*=0.70+0.22*rid+0.08*rid2;
     // the coastal plain and the beach, falling under the sea at the outline
     const shore=1-Math.pow(e,6);
     h=h*shore+2.0*(1-e)*(1-e)*shore;
@@ -50609,10 +50609,10 @@ function _bdIsland(cx,cz,W,D,H,seed,nx,nz){
     const x=(i/nx-0.5)*W*1.04, z=(j/nz-0.5)*D*1.04, y=hAt(x,z);
     pos.push(cx+x,y,cz+z);
     // linear colours, the way the sky and the sea hand theirs to the composite
+    // (the sand at the waterline is laid in the shader by height, per pixel: as a vertex colour
+    // it was smeared up every steep triangle that started on the beach, as pale streaks)
     let c;
-    if(y<0.25)c=[0.55,0.58,0.56];                       // the surf line
-    else if(y<1.1)c=[0.42,0.36,0.22];                  // sand
-    else { const g=0.8+0.4*rnd(), rk=Math.max(0,Math.min(1,(y-H*0.55)/(H*0.45)));
+    { const g=0.8+0.4*rnd(), rk=Math.max(0,Math.min(1,(y-H*0.55)/(H*0.45)));
            // jungle green up the slopes, going to bare darker rock toward the peaks
            c=[(0.040+0.022*rk)*g,(0.135-0.060*rk)*g,(0.030+0.012*rk)*g]; }
     col.push(c[0],c[1],c[2]);
@@ -50647,7 +50647,14 @@ function _bdBuild(){
         float diff=clamp(dot(N,L)*0.55+0.45,0.0,1.0);
         diff*=diff;
         vec3 amb=mix(uHz,uMid,0.5)*(0.45+0.30*N.y);
-        vec3 c=vC*(amb+uSunC*diff*1.25);
+        // the beach, by height: a thin band of sand where the land meets the sea
+        vec3 base=mix(vC, vec3(0.40,0.34,0.21), 1.0-smoothstep(0.4,1.4,vY));
+        vec3 c=base*(amb+uSunC*diff*1.25);
+        // Slope shading. With the sun behind the island every face turned to the lens gets the
+        // same light and the whole thing went to one flat colour -- a cone cut out of card.
+        // Steep faces hold less sky than gentle ones, so the gullies and cliffs go darker than
+        // the shoulders and spurs between them, which is what draws the shape against the light.
+        c*=0.55+0.6*smoothstep(0.35,0.95,N.y);
         // three hundred feet of air: everything goes toward the horizon's own colour, most of
         // all down along the water where the haze is thickest
         // the air between: thicker the further off it is, and thickest down on the water; and
