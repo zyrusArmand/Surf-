@@ -4149,6 +4149,9 @@ const oceanUniforms={
   // The swell dies as it shoals. Only the title screen's beach uses this — the game's own
   // ocean has no shore in it and leaves uShore at -1, which switches the whole term off.
   uShore:{value:-1}, uShoreW:{value:1},
+  // ---- the SHALLOWS round the island: a map of how near the sand is, and where it lies ----
+  // See shoalTex. uShoalA switches it off whenever there is no island in the lane.
+  uShoal:{value:null}, uShoalA:{value:0}, uShoalO:{value:new THREE.Vector4(0,0,1,1)},
   uWakeZ:{value:0}, uWakeA:{value:0}, uWakeX:{value:0},
   uWhX:{value:0}, uWhZ:{value:0}, uWhA:{value:0},
   // ---- THE DROP, AS WHITE WATER ----
@@ -4392,6 +4395,7 @@ const oceanMat=new THREE.ShaderMaterial({
   fragmentShader:`
     uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uSkyHi;
     uniform vec3 uDeep; uniform vec3 uShallow;
+    uniform sampler2D uShoal; uniform float uShoalA; uniform vec4 uShoalO;
     uniform vec3 uGlow; uniform vec3 uGlitL;
     uniform float uT; uniform float uDist; uniform float uSX; uniform float uAmp; uniform float uPeak;
     uniform float uFallW; uniform float uFallZ; uniform float uFallLane;
@@ -4575,6 +4579,26 @@ const oceanMat=new THREE.ShaderMaterial({
       // and the faces facing you pick up a little of the same: the green of thin water lit
       // from above, held off the troughs, which stay the sea's deep blue
       col += vec3(0.0,0.10,0.07)*noon*smoothstep(-0.1*uPeak, 0.7*uPeak, hS)*(1.0-fres);
+      // ---- SEE-THROUGH SHALLOWS ----
+      // Round an island the sea is a few feet deep over sand, and clear water a few feet deep
+      // is not blue: you are looking at the bottom through it. Bright turquoise over the bank,
+      // going to the sand's own colour right at the edge, with the sun's ripples dancing on the
+      // bed. Strongest looking down into it, giving way to the reflection at a grazing angle,
+      // which is what real water does. Read off a map of how near the sand is (see shoalTex),
+      // so it follows whatever shape the island is.
+      if(uShoalA>0.0){
+        vec2 su=(vW.xz-uShoalO.xy)/uShoalO.zw;
+        if(su.x>0.0&&su.x<1.0&&su.y>0.0&&su.y<1.0){
+          float sh=texture2D(uShoal,su).r*uShoalA;
+          if(sh>0.002){
+            vec3 bed=mix(vec3(0.03,0.34,0.36), vec3(0.46,0.50,0.34), smoothstep(0.62,1.0,sh));
+            float cau=sin(vW.x*1.7+uT*1.3+sin(vW.z*1.1-uT*0.7))*sin(vW.z*1.9-uT*1.1+sin(vW.x*0.9));
+            bed*=(0.62+0.55*max(L.y,0.0))*(1.0+0.22*cau*cau*sh);
+            float see=sh*(1.0-fres*0.75);
+            col=mix(col, bed+skyRefl*fres*0.5+vec3(spec), clamp(see*0.92,0.0,0.92));
+          }
+        }
+      }
       // Foam: crest caps, torn patches and fine flecks, all from drifting noise. Each
       // layer is anchored in a slower-moving frame than the one below it, because they
       // were all riding the full drift: at nearly four cycles a unit the flecks were
@@ -50499,7 +50523,10 @@ requestAnimationFrame(loop);
   // the horizon's islands: built on the first ride frame, and put away where they would be wrong
   // -- under the water, down the gorge between its walls, and on the island itself
   if(!_bdGrp)_bdBuild();
-  _bdGrp.visible=!diveOn&&!(typeof fallPh==='number'&&fallPh>=0)&&!(forkOn&&(forkPh===3||forkPh===4));
+  _bdMove();
+  shoalUpdate();
+  // and while the fork's own island is in the lane, so two islands never crowd one stretch of sea
+  _bdGrp.visible=!diveOn&&!(typeof fallPh==='number'&&fallPh>=0)&&!forkOn;
   // ---- the ride's own lens work, handed to the composite for this frame only ----
   // Sun shafts from wherever the disc is on screen, scaled by how much daylight there is and
   // off entirely once the sun has left the frame; the edge blur by the eased speed the camera
@@ -50552,22 +50579,26 @@ function _bdIsland(cx,cz,W,D,H,seed,nx,nz){
   // a handful of peaks along the spine, the tallest off-centre the way real ones are, and
   // ridges running down from them -- that is what makes jagged mountains rather than a mound
   const peaks=[];
-  for(let i=0;i<6;i++){ const u=(i+0.5)/6-0.5+(rnd()-0.5)*0.10;
-    peaks.push({x:u*W*0.78, z:(rnd()-0.5)*D*0.25, h:H*(0.45+0.55*rnd())*(1-Math.abs(u)*1.1), r:W*(0.07+0.06*rnd())}); }
-  peaks[2].h=H; peaks[2].r=W*0.15;
+  // Broad, weathered summits: real volcanic islands are old and rounded at this distance, so the
+  // peaks are wide and overlap into one massif instead of standing as separate spikes.
+  for(let i=0;i<6;i++){ const u=(i+0.5)/6-0.5+(rnd()-0.5)*0.12;
+    peaks.push({x:u*W*0.72, z:(rnd()-0.5)*D*0.3, h:H*(0.40+0.45*rnd())*(1-Math.abs(u)*1.0), r:W*(0.13+0.08*rnd())}); }
+  const top=1+Math.floor(rnd()*3); peaks[top].h=H; peaks[top].r=W*0.20;
   const ph=[]; for(let i=0;i<8;i++)ph.push(rnd()*6.283);
   const hAt=(x,z)=>{
     const ex=x/(W*0.5), ez=z/(D*0.5), e=Math.sqrt(ex*ex+ez*ez);
     if(e>=1)return -4;
     let h=0;
     for(const p of peaks){ const dx=(x-p.x)/p.r, dz=(z-p.z)/(p.r*0.9);
-      h=Math.max(h,p.h*Math.exp(-(dx*dx+dz*dz)*0.9)); }
+      const g=p.h*Math.exp(-(dx*dx+dz*dz)*0.9); h=h+g-h*g/Math.max(H,1); }   // soft union, no creases
     // ridged detail: valleys cut down the flanks
     // Gullies run DOWN the flanks, so the pattern is mostly across x, bent a little with
     // height -- the fluted, knife-edged ridges of a volcanic island rather than a smooth cone.
-    const rid=Math.pow(1-Math.abs(Math.sin(x*0.21+ph[0]+Math.sin(z*0.09+ph[1])*1.3)),1.6);
-    const rid2=1-Math.abs(Math.sin(x*0.53+ph[2]+z*0.21+Math.sin(x*0.13+ph[3])));
-    h*=0.52+0.36*rid+0.16*rid2;
+    // valleys down the flanks, rounded rather than knife-edged: a smooth sine for the big ones
+    // and only a whisper of the finer set
+    const rid=0.5+0.5*Math.sin(x*0.16+ph[0]+Math.sin(z*0.08+ph[1])*1.2);
+    const rid2=0.5+0.5*Math.sin(x*0.41+ph[2]+z*0.17+Math.sin(x*0.11+ph[3]));
+    h*=0.78+0.16*rid+0.06*rid2;
     // the coastal plain and the beach, falling under the sea at the outline
     const shore=1-Math.pow(e,6);
     h=h*shore+2.0*(1-e)*(1-e)*shore;
@@ -50597,14 +50628,16 @@ function _bdIsland(cx,cz,W,D,H,seed,nx,nz){
 function _bdBuild(){
   const mat=new THREE.ShaderMaterial({
     uniforms:{ uSun:{value:sunDir}, uSunC:{value:sun.color}, uHz:{value:skyUniforms.uHorizon.value},
-               uMid:{value:skyUniforms.uMid.value}, uLight:oceanUniforms.uLight, uHaze:{value:BD_HAZE} },
+               uMid:{value:skyUniforms.uMid.value}, uLight:oceanUniforms.uLight, uHaze:{value:BD_HAZE},
+               uFade:{value:1} },
     vertexColors:true, fog:false,
-    vertexShader:`varying vec3 vC; varying vec3 vN; varying float vY;
+    vertexShader:`varying vec3 vC; varying vec3 vN; varying float vY; varying float vD;
       void main(){ vC=color; vN=normalize(mat3(modelMatrix)*normal); vY=position.y;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        vec4 wp=modelMatrix*vec4(position,1.0); vD=length(wp.xyz-cameraPosition);
+        gl_Position=projectionMatrix*viewMatrix*wp; }`,
     fragmentShader:`uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uHz; uniform vec3 uMid;
-      uniform float uLight; uniform float uHaze;
-      varying vec3 vC; varying vec3 vN; varying float vY;
+      uniform float uLight; uniform float uHaze; uniform float uFade;
+      varying vec3 vC; varying vec3 vN; varying float vY; varying float vD;
       void main(){
         vec3 N=normalize(vN), L=normalize(uSun);
         // The sun is AHEAD of the lens for the whole run, so the faces turned to us are the ones
@@ -50617,18 +50650,117 @@ function _bdBuild(){
         vec3 c=vC*(amb+uSunC*diff*1.25);
         // three hundred feet of air: everything goes toward the horizon's own colour, most of
         // all down along the water where the haze is thickest
-        float hz=uHaze+(1.0-uHaze)*0.30*(1.0-smoothstep(0.0,25.0,vY));
-        c=mix(c,uHz,clamp(hz,0.0,0.90));
+        // the air between: thicker the further off it is, and thickest down on the water; and
+        // it comes up out of that haze when it first appears rather than popping in
+        float air=1.0-exp(-vD/uHaze);
+        float hz=air+(1.0-air)*0.22*(1.0-smoothstep(0.0,25.0,vY));
+        hz=mix(hz,1.0,uFade);
+        c=mix(c,uHz,clamp(hz,0.0,0.97));
         gl_FragColor=vec4(c*uLight,1.0);
       }`});
   _bdGrp=new THREE.Group();
-  const a=new THREE.Mesh(_bdIsland(44,-292,96,46,44,7,72,24),mat);
-  const b=new THREE.Mesh(_bdIsland(-46,-300,36,22,15,23,30,12),mat);
-  for(const m of [a,b]){ m.frustumCulled=false; m.renderOrder=-10; _bdGrp.add(m); }
+  // three shapes, each with its own material so each can fade on its own
+  const shapes=[[110,52,34,7],[70,40,24,23],[130,60,30,41]];
+  for(const [W,D,H,seed] of shapes){
+    const m=new THREE.Mesh(_bdIsland(0,0,W,D,H,seed,64,22),mat.clone());
+    m.material.uniforms.uSun.value=sunDir; m.material.uniforms.uSunC.value=sun.color;
+    m.material.uniforms.uHz.value=skyUniforms.uHorizon.value; m.material.uniforms.uMid.value=skyUniforms.uMid.value;
+    m.material.uniforms.uLight=oceanUniforms.uLight;
+    m.frustumCulled=false; m.renderOrder=-10; m.visible=false;
+    m.userData={W, on:false, z:0, z0:0};
+    _bdGrp.add(m);
+  }
   scene.add(_bdGrp);
+  _bdReset();
 }
+// ---- they PASS BY ----
+// Out to either side of the lane and travelling toward you, so you ride past them rather than
+// toward one that never arrives. They move at a fraction of your own speed, which is what
+// makes them read as big and far off -- a mountain three miles away drifts past slowly --
+// and when one has gone by behind you, another comes up out of the haze on the far horizon.
+let _bdNext=0, _bdSide=1, _bdLastDist=0;
+function _bdSpawn(m,z){
+  const W=m.userData.W;
+  _bdSide=-_bdSide;
+  m.userData.on=true; m.userData.z=z; m.userData.z0=z;
+  m.position.set(_bdSide*(BD_X+W*0.5+Math.random()*20),0,z);
+  m.rotation.y=(Math.random()-0.5)*0.6;
+  m.visible=true;
+}
+function _bdReset(){
+  if(!_bdGrp)return;
+  for(const m of _bdGrp.children){ m.userData.on=false; m.visible=false; }
+  // one already part way in on a fresh run, so the horizon is never empty at the start
+  _bdSpawn(_bdGrp.children[0],BD_FAR*0.85);
+  _bdGrp.children[0].userData.z0=BD_FAR;
+  _bdNext=60+Math.random()*80;
+}
+function _bdMove(){
+  const d=(typeof dist==='number')?dist:0, step=d-_bdLastDist; _bdLastDist=d;
+  if(step<0||step>400){ _bdReset(); return; }             // a new run, or a warp
+  const mv=step*BD_PAR;
+  for(const m of _bdGrp.children){
+    if(!m.userData.on)continue;
+    m.userData.z+=mv; m.position.z=m.userData.z;
+    const t=(m.userData.z-m.userData.z0)/60;               // up out of the haze over sixty feet
+    m.material.uniforms.uFade.value=Math.max(0,1-t);
+    if(m.userData.z-m.userData.W*0.6>camera.position.z+20){ m.userData.on=false; m.visible=false; }
+  }
+  _bdNext-=mv;
+  if(_bdNext<=0){
+    const free=_bdGrp.children.filter(m=>!m.userData.on);
+    if(free.length){ _bdSpawn(free[Math.floor(Math.random()*free.length)],BD_FAR); }
+    _bdNext=BD_GAP*(0.6+0.8*Math.random());
+  }
+}
+// how far out from the lane's middle an island's near shore sits, where they appear, how fast
+// they come (as a share of your own speed), and the travel between one and the next
+var BD_X=30, BD_FAR=-330, BD_PAR=0.35, BD_GAP=140;
+// ---- the map of the shallows ----
+// The island already carries a height field of its sand (isleField), so "how near is the beach"
+// is a distance transform over it: every cell gets its distance to the nearest sand, in feet,
+// and the shallows fade out over SHOAL_FT of that. Built once per island, at three-foot cells,
+// with margins wide enough for the fade -- a few thousand cells and two passes, no raycasts.
+const SHOAL_FT=26, SHOAL_CELL=3;
+function shoalTex(F){
+  const pad=SHOAL_FT+6, k=Math.round(SHOAL_CELL/ISLE_CELL);
+  const sx=Math.ceil(F.nx/k), sz=Math.ceil(F.nz/k), m=Math.ceil(pad/SHOAL_CELL);
+  const W=sx+2*m, D=sz+2*m, dist=new Float32Array(W*D).fill(1e9);
+  for(let j=0;j<sz;j++)for(let i=0;i<sx;i++){
+    let any=false;
+    for(let b=0;b<k&&!any;b++)for(let a=0;a<k&&!any;a++){
+      const ii=i*k+a, jj=j*k+b; if(ii<F.nx&&jj<F.nz&&F.H[jj*F.nx+ii]===F.H[jj*F.nx+ii])any=true; }
+    if(any)dist[(j+m)*W+(i+m)]=0;
+  }
+  // chamfer: forward then back, straight steps one cell, diagonals root two
+  const c1=SHOAL_CELL, c2=SHOAL_CELL*1.4142;
+  for(let j=0;j<D;j++)for(let i=0;i<W;i++){ const q=j*W+i; let v=dist[q];
+    if(i>0)v=Math.min(v,dist[q-1]+c1); if(j>0){ v=Math.min(v,dist[q-W]+c1);
+      if(i>0)v=Math.min(v,dist[q-W-1]+c2); if(i<W-1)v=Math.min(v,dist[q-W+1]+c2); } dist[q]=v; }
+  for(let j=D-1;j>=0;j--)for(let i=W-1;i>=0;i--){ const q=j*W+i; let v=dist[q];
+    if(i<W-1)v=Math.min(v,dist[q+1]+c1); if(j<D-1){ v=Math.min(v,dist[q+W]+c1);
+      if(i<W-1)v=Math.min(v,dist[q+W+1]+c2); if(i>0)v=Math.min(v,dist[q+W-1]+c2); } dist[q]=v; }
+  const px=new Uint8Array(W*D*4);
+  for(let q=0;q<W*D;q++){ const t=Math.max(0,1-dist[q]/SHOAL_FT); px[q*4]=Math.round(255*t*t*(3-2*t)); px[q*4+3]=255; }
+  const tex=new THREE.DataTexture(px,W,D,THREE.RGBAFormat);
+  tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearFilter; tex.needsUpdate=true;
+  return {tex, x0:F.x0-m*SHOAL_CELL, z0:F.z0-m*SHOAL_CELL, w:W*SHOAL_CELL, d:D*SHOAL_CELL};
+}
+function shoalUpdate(){
+  const F=forkOn&&forkArt&&forkArt.visible&&forkArt.userData.field;
+  if(!F){ oceanUniforms.uShoalA.value=0; return; }
+  let S=forkArt.userData.shoal;
+  if(S===undefined){ try{ S=shoalTex(F); }catch(e){ S=null; } forkArt.userData.shoal=S; }
+  if(!S){ oceanUniforms.uShoalA.value=0; return; }
+  oceanUniforms.uShoal.value=S.tex;
+  // the field's cells sit at x0 + i*cell; a texel's centre is half a texel in
+  oceanUniforms.uShoalO.value.set(forkArt.position.x+S.x0-SHOAL_CELL*0.5,
+                                  forkArt.position.z+S.z0-SHOAL_CELL*0.5, S.w, S.d);
+  oceanUniforms.uShoalA.value=SHOAL_AMT;
+}
+var SHOAL_AMT=1.0;
 // how much of the horizon's haze the islands always wear (the rest comes in toward the water)
-var BD_HAZE=0.12;
+var BD_HAZE=1500;   // feet of air for the haze to reach two-thirds
 // the camera blur's strength (1 = the full slide of one frame, as a shutter open the whole frame
 // would see it; a real one is open about half) and the vivid grade's
 var RIDE_MB=0.6, RIDE_VIB=0.55, RIDE_SHUTTER=1/120;
