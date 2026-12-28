@@ -50511,10 +50511,16 @@ requestAnimationFrame(loop);
     // smears. Only the turn: the lens's own travel forward is the edge blur above.
     camera.updateMatrixWorld();
     _cbFar.set(0,0,-200).applyQuaternion(_cbQ).add(camera.position).project(camera);
-    let mx=-_cbFar.x*0.5*RIDE_MB, my=-_cbFar.y*0.5*RIDE_MB;
-    const ml=Math.hypot(mx,my), mcap=0.035;
+    // ...as a SHUTTER, not as a frame. One frame's slide doubles when the frame rate halves, so
+    // a phone at thirty frames smeared the sea twice as hard as the sixty it was tuned at and
+    // wiped the water's texture into streaks in every carve. The slide is turned into a speed
+    // and the blur is that speed over a fixed exposure, the same at any frame rate.
+    const _cbNow=performance.now(), _cbDt=Math.max(0.008,Math.min(0.1,(_cbNow-_cbT)/1000)); _cbT=_cbNow;
+    const _cbK=RIDE_MB*RIDE_SHUTTER/_cbDt;
+    let mx=-_cbFar.x*0.5*_cbK, my=-_cbFar.y*0.5*_cbK;
+    const ml=Math.hypot(mx,my), mcap=0.012;
     if(ml>mcap){ mx*=mcap/ml; my*=mcap/ml; }
-    if(!_cbHave||ml>0.25){ mx=my=0; }                  // a cut, not a turn: no smear across it
+    if(!_cbHave||Math.hypot(_cbFar.x,_cbFar.y)>0.5||wipe){ mx=my=0; }   // a cut or a crash, not a turn
     fxComp.uniforms.uMB.value.set(mx,my);
     _cbQ.copy(camera.quaternion); _cbHave=true;
     _riderScr.setFromMatrixPosition(rig.matrixWorld).project(camera);
@@ -50528,9 +50534,9 @@ requestAnimationFrame(loop);
 var RIDE_GRADE=0.35, RIDE_RAYS=0.62;
 // the camera blur's strength (1 = the full slide of one frame, as a shutter open the whole frame
 // would see it; a real one is open about half) and the vivid grade's
-var RIDE_MB=0.6, RIDE_VIB=0.55;
+var RIDE_MB=0.6, RIDE_VIB=0.55, RIDE_SHUTTER=1/120;
 const _sunScr=new THREE.Vector3(), _cbFar=new THREE.Vector3(), _riderScr=new THREE.Vector3(), _cbQ=new THREE.Quaternion();
-let _cbHave=false;
+let _cbHave=false, _cbT=performance.now();
 requestAnimationFrame(loop);
 })();
 </script>
