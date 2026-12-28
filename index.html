@@ -4464,8 +4464,16 @@ const oceanMat=new THREE.ShaderMaterial({
         // which is also why it shimmers; a bias buys most of that detail back and keeps the
         // filtering. -1.0 is one mip level sharper, tuned against that measurement rather
         // than picked.
+        // ---- and NO TWO LAYERS SHARE A GRID ----
+        // One small tile at three sizes that all ran the same way, so their repeats lined up
+        // and from above -- in a jump, where the sea fills the frame -- the tile's web of
+        // veins read as a printed pattern laid across the water. Each layer is turned to its
+        // own angle (and the turned normal turned back), so the repeats never coincide.
+        const mat2 R1 = mat2(0.799,-0.602, 0.602,0.799);     // 37 degrees
+        const mat2 R2 = mat2(0.485, 0.875,-0.875,0.485);     // -61 degrees
         vec2 ca = texture2D(uChop, gp*0.055 + vec2( uT*0.0063,-uT*0.0052), -1.0).xy*2.0 - 1.0;
-        vec2 cb = texture2D(uChop, gp*0.168 + vec2(-uT*0.0116, uT*0.0097), -1.0).xy*2.0 - 1.0;
+        vec2 cb = texture2D(uChop, (R1*gp)*0.168 + vec2(-uT*0.0116, uT*0.0097), -1.0).xy*2.0 - 1.0;
+        cb = cb*R1;                                          // back into world axes
         wob = ca + cb*0.78;
         // ---- and a THIRD scale, close in ----
         // Two feet across, and only within forty feet of the lens: the water under the board
@@ -4473,15 +4481,25 @@ const oceanMat=new THREE.ShaderMaterial({
         // a broad ripple on it. This is the fine texture a sea has when you are standing in it.
         // Faded with distance so it costs nothing where it could not be seen and never adds
         // shimmer to the far field.
-        vec2 cc = texture2D(uChop, gp*0.52 + vec2( uT*0.021,-uT*0.017), -1.0).xy*2.0 - 1.0;
+        vec2 cc = texture2D(uChop, (R2*gp)*0.52 + vec2( uT*0.021,-uT*0.017), -1.0).xy*2.0 - 1.0;
+        cc = cc*R2;
         wob += cc*0.45*(1.0-smoothstep(6.0,42.0,dCam));
+        // Real chop is patchy: the wind lays it on in gusts, so some stretches are rough and
+        // some are near glass. A slow, broad wash of value noise -- a hundred feet across --
+        // varies the ripple's strength, which also breaks up whatever repeat is left.
+        float gust = vnoise(gp*0.012 + vec2(uT*0.004, -uT*0.003));
+        wob *= 0.55 + 0.75*gust;
       } else {
         wob = vec2(fbm(gp*1.85 + vec2(uT*0.21,-uT*0.17)) - 0.5,
                    fbm(gp*2.30 + vec2(-uT*0.19, uT*0.23)) - 0.5)
             + vec2(fbm(gp*6.40 + vec2(uT*0.44, uT*0.31)) - 0.5,
                    fbm(gp*7.90 + vec2(-uT*0.37,uT*0.41)) - 0.5)*0.55;
       }
-      vec3 Nr = normalize(N + vec3(wob.x, 0.0, wob.y)*0.20);
+      // Looking straight down the ripple shows as contrast in the reflection, and it is the
+      // same small texture covering the whole frame; softened there, full at a grazing angle
+      // where it is what makes the sea glitter.
+      float downV = smoothstep(0.30, 0.85, V.y);
+      vec3 Nr = normalize(N + vec3(wob.x, 0.0, wob.y)*0.20*(1.0 - 0.45*downV));
       // N stays the smooth one for DIFFUSE and for every foam term below. Chop in the diffuse
       // is noise in the base colour, and chop in the foam gate is the speckle this shader was
       // just cured of — the ripple belongs in what the surface REFLECTS, not in what it is.
